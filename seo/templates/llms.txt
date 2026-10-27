@@ -1,0 +1,26 @@
+# Buscafes
+
+> Buscafes (buscafes.com.ar) es un mapa independiente de cafeterías de la Ciudad de Buenos Aires, con un buscador en lenguaje natural. Las guías por categoría y por barrio se arman con datos propios: etiquetas extraídas de reseñas públicas de Google Maps y cifras agregadas calculadas por buscafes.
+
+Hechos canónicos:
+- Cobertura: {{ n_cafes }} cafeterías de la Ciudad de Buenos Aires relevadas (datos al {{ fecha_texto }}).
+- Fuente: reseñas públicas de Google Maps. Buscafes no publica el texto de las reseñas, los nombres de quienes las escribieron ni los ratings de Google; publica síntesis propias y cifras agregadas (por ejemplo, "mencionado en 9 de 16 reseñas").
+- Independencia: buscafes no tiene acuerdos comerciales con los cafés. Ningún café paga por aparecer ni por su posición.
+- Solo se listan cafeterías: bares, bodegones y restaurantes quedan afuera de las guías.
+- Metodología: {{ dominio }}/como-funciona
+- Contacto: buscafes.ai@gmail.com · Instagram: https://www.instagram.com/buscafes.ai
+{%- if categorias %}
+
+## Guías por categoría
+{%- for p in categorias %}
+- [{{ p.titulo }}]({{ dominio }}{{ p.ruta }})
+{%- endfor %}
+{%- endif %}
+{%- if barrios %}
+
+## Guías por barrio
+{%- for p in barrios %}
+- [{{ p.titulo }}]({{ dominio }}{{ p.ruta }})
+{%- endfor %}
+{%- endif %}
+

@@ -1120,6 +1120,7 @@ def _pub_firestore_a_df():
             'Rating': d.get('rating'), 'Cantidad Reviews': d.get('cantidad_reviews'),
             'Sitio Web': d.get('sitio_web'),
             '_tags': d.get('tags') or {},
+            'Slug': d.get('slug') or '',
         }
         for campo, col in PUB_MAPEO_INVERSO.items():
             fila[col] = d.get(campo)
@@ -1181,6 +1182,7 @@ def _pub_df_a_geojson(df):
             # "lo destacado" del popup: [producto, seña], 0 a 2 textos (ver destacados.py)
             'Destacados': (destacados_popup(row['_tags'], df_prod, n_cafes)
                            if tiene_tags and isinstance(row['_tags'], dict) else []),
+            'slug': row['Slug'] if isinstance(row['Slug'], str) else '',   # link "Ver ficha" (/cafe/<slug>)
         }
         for c in PUB_DAY_COLUMNS:
             props[c] = row[c]
@@ -3729,6 +3731,13 @@ def redirect_www():
         return redirect(url, code=301)
 
 
+# --- Páginas SEO: HTML generado offline (seo/), servido desde memoria ---
+# Se registra después de redirect_www para que www.* redirija antes de servir o dar 404.
+import seo_servidor
+seo_servidor.cargar_bundle()
+seo_servidor.registrar(server, verificar_admin, al_recargar=lambda: _aplicar_seo_en_index())
+
+
 app._favicon = ("coffee-solid.ico")
 # Habilitar la compresión
 Compress(server)
@@ -3768,13 +3777,30 @@ geo_lookup = {
 
 app.index_string = r"""
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es-AR">
 <head>
   {%metas%}
   <title>{%title%}</title>
+  <meta name="description" content="Mapa independiente de cafeterías de Buenos Aires con un buscador en lenguaje natural basado en reseñas.">
+  <link rel="canonical" href="https://buscafes.com.ar/">
   {%favicon%}
   <link rel="icon" type="image/png" href="/assets/icono_cafeterias.png" sizes="32x32">
   __PWA_HEAD__
+  <script type="application/ld+json">
+  {"@context": "https://schema.org", "@graph": [
+    {"@type": "Organization", "@id": "https://buscafes.com.ar/#org", "name": "Buscafes",
+     "url": "https://buscafes.com.ar/", "logo": "https://buscafes.com.ar/assets/buscafes.png",
+     "email": "buscafes.ai@gmail.com", "sameAs": ["https://www.instagram.com/buscafes.ai"]},
+    {"@type": "WebSite", "@id": "https://buscafes.com.ar/#web", "name": "Buscafes",
+     "url": "https://buscafes.com.ar/", "inLanguage": "es-AR", "publisher": {"@id": "https://buscafes.com.ar/#org"}}
+  ]}
+  </script>
+  <style>
+    /* Links estáticos a las guías SEO: están en el HTML inicial para crawlers y lectores de pantalla,
+       sin ocupar lugar en el mapa a pantalla completa. */
+    .seo-guias { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .popup-ficha { display: block; text-align: center; margin-top: 6px; font-size: 12px; font-weight: 700; color: #104547; }
+  </style>
   {%css%}
 
   <!-- Application Insights JS SDK -->
@@ -4188,7 +4214,8 @@ app.index_string = r"""
   <div class="app-content">
     <div id="react-entry-point">{%app_entry%}</div>
   </div>
-  
+  __SEO_FOOTER__
+
   <!-- Bottom Navbar -->
   <div class="bottom-navbar">
     <button id="btn-nav-user" class="bottom-nav-btn" title="Usuario">
@@ -4371,6 +4398,7 @@ app.index_string = r"""
   <!-- UI Logic -->
   <script>
     window.buscafesLookup = window.buscafesLookup || {};
+    window.buscafesFichas = new Set(__SEO_FICHAS__);  // slugs con ficha SEO publicada
 
     // ── Capturar la instancia del mapa de Leaflet al crearse ──
     (function captureMap() {
@@ -6125,6 +6153,14 @@ app.index_string = app.index_string.replace("__AI_CONN__", CLIENT_CONN)
 app.index_string = app.index_string.replace("__FIREBASE_CONFIG__", FIREBASE_CONFIG_JSON)
 app.index_string = app.index_string.replace("__PWA_HEAD__", PWA_HEAD)
 
+# Footer de guías y fichas del popup: dependen del bundle SEO, así que se re-inyectan al recargarlo
+_INDEX_SIN_SEO = app.index_string
+
+def _aplicar_seo_en_index():
+    app.index_string = seo_servidor.inyectar_en_index(_INDEX_SIN_SEO)
+
+_aplicar_seo_en_index()
+
 # Calcular latitud y longitud mín/máx desde el GeoJSON
 latitudes = [feature['geometry']['coordinates'][1] for feature in geojson_data['features']]
 longitudes = [feature['geometry']['coordinates'][0] for feature in geojson_data['features']]
@@ -6607,6 +6643,8 @@ app.layout = html.Div([
                                     </div>
                                     <button class='popup-vermas' onclick='window.togglePopupDetalle(this)'>Ver más</button>
                                     <div class='popup-detalle'></div>
+                                    ${props.slug && window.buscafesFichas && window.buscafesFichas.has(props.slug)
+                                        ? `<a class='popup-ficha' href='/cafe/${props.slug}'>Ver ficha</a>` : ''}
                                 `;
 
                                 window._popupProps = props;

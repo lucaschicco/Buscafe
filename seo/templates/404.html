@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block contenido %}
+<h1>No encontramos esta página</h1>
+<p>Puede que el link esté mal escrito o que la página ya no exista. Probá con el <a href="/">mapa de cafés</a> o con alguna de estas guías:</p>
+<ul>
+  {%- for grupo in footer_grupos %}{% for l in grupo.links %}
+  <li><a href="{{ l.href }}">{{ l.texto }}</a></li>
+  {%- endfor %}{% endfor %}
+  <li><a href="/como-funciona">Cómo funciona buscafes</a></li>
+</ul>
+{% endblock %}
