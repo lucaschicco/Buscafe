@@ -328,6 +328,7 @@ PUB_MAPEO_INVERSO = {v: k for k, v in PUB_MAPEO_BOOLS.items()}
 # --- Buscador: universo de cafés en memoria ---
 from buscador_motor import buscar as motor_buscar, BAYES_C, BAYES_M, norm as norm_buscador
 from buscador_nombres import construir_indice, buscar_por_nombre, parece_nombre, terminos_desde_vocab
+from destacados import destacados as destacados_popup, frecuencias_productos
 
 BUSCADOR_DIAS = ['Domingo', 'Lunes', 'Martes', 'Miercoles', 'Jueves', 'Viernes', 'Sabado']
 
@@ -1118,6 +1119,7 @@ def _pub_firestore_a_df():
             'Barrio': d.get('barrio'), 'Latitud': d.get('latitud'), 'Longitud': d.get('longitud'),
             'Rating': d.get('rating'), 'Cantidad Reviews': d.get('cantidad_reviews'),
             'Sitio Web': d.get('sitio_web'),
+            '_tags': d.get('tags') or {},
         }
         for campo, col in PUB_MAPEO_INVERSO.items():
             fila[col] = d.get(campo)
@@ -1162,6 +1164,9 @@ def _pub_icono(rating):
 
 def _pub_df_a_geojson(df):
     feats = []
+    tiene_tags = '_tags' in df.columns
+    if tiene_tags:
+        df_prod, n_cafes = frecuencias_productos(list(df['_tags']))
     for _, row in df.iterrows():
         rating = row['Rating'] if pd.notna(row['Rating']) else 0
         props = {
@@ -1173,6 +1178,9 @@ def _pub_df_a_geojson(df):
             'Dirección': row['Dirección'] if pd.notna(row['Dirección']) else 'Sin datos',
             'iconUrl': _pub_icono(rating),
             'Barrio': row['Barrio'],
+            # "lo destacado" del popup: [producto, seña], 0 a 2 textos (ver destacados.py)
+            'Destacados': (destacados_popup(row['_tags'], df_prod, n_cafes)
+                           if tiene_tags and isinstance(row['_tags'], dict) else []),
         }
         for c in PUB_DAY_COLUMNS:
             props[c] = row[c]
@@ -6624,12 +6632,17 @@ app.layout = html.Div([
                                 const n = Number(props['Cantidad Reviews']);
                                 const reviewsTxt = isNaN(n) ? '' : ` <span class='popup-reviews-n'>(${n.toLocaleString('es-AR')} reseñas)</span>`;
                                 const estado = window.bcHorarios ? window.bcHorarios.estado(props) : null;
+                                const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+                                const dest = Array.isArray(props.Destacados) ? props.Destacados.slice(0, 2) : [];
+                                const destHtml = dest.length
+                                    ? `<p class='popup-destacados'>✨ ${dest.map(esc).join(' · ')}</p>` : '';
 
                                 const card = L.DomUtil.create('div', 'popup-card');
                                 card.innerHTML = `
                                     <p class='popup-nombre'><strong>${nombre}</strong></p>
                                     <p class='popup-meta'>⭐ ${props.Rating}${reviewsTxt}</p>
                                     ${estado ? `<p class='popup-estado ${estado.clase}'>${estado.texto}</p>` : ''}
+                                    ${destHtml}
                                     <div class='popup-actions'>
                                         <button id='btn-fav-${id}' class='popup-action-btn ${esFav ? "active" : ""}'
                                             onclick='window.toggleFavorito("${id}")'>

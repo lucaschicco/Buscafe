@@ -1143,6 +1143,16 @@ body {
 .popup-estado.cierra-pronto { color: #b86e00; }
 .popup-estado.cerrado       { color: #b3261e; }
 
+/* "Lo destacado": 1 producto + 1 seña distintiva, sacados de las reseñas */
+.leaflet-popup-content .popup-destacados {
+  text-align: center;
+  font-size: 12px;
+  font-style: italic;
+  color: #104547;
+  margin: 0 0 6px;
+  line-height: 1.35;
+}
+
 .popup-vermas {
   display: block;
   margin: 6px auto 0;
