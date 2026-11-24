@@ -1182,7 +1182,7 @@ def _pub_df_a_geojson(df):
             # "lo destacado" del popup: [producto, seña], 0 a 2 textos (ver destacados.py)
             'Destacados': (destacados_popup(row['_tags'], df_prod, n_cafes)
                            if tiene_tags and isinstance(row['_tags'], dict) else []),
-            'slug': row['Slug'] if isinstance(row['Slug'], str) else '',   # link "Ver ficha" (/cafe/<slug>)
+            'slug': row['Slug'] if isinstance(row['Slug'], str) else '',   # link "Ficha completa" del detalle del popup (/cafe/<slug>)
         }
         for c in PUB_DAY_COLUMNS:
             props[c] = row[c]
@@ -3799,7 +3799,7 @@ app.index_string = r"""
     /* Links estáticos a las guías SEO: están en el HTML inicial para crawlers y lectores de pantalla,
        sin ocupar lugar en el mapa a pantalla completa. */
     .seo-guias { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-    .popup-ficha { display: block; text-align: center; margin-top: 6px; font-size: 12px; font-weight: 700; color: #104547; }
+    .popup-ficha { display: block; text-align: center; margin-top: 8px; padding-top: 6px; border-top: 1px solid #eee; font-size: 12px; font-weight: 700; color: #104547; text-decoration: none; }
   </style>
   {%css%}
 
@@ -5060,10 +5060,13 @@ app.index_string = r"""
                 if (corto.endsWith('/')) corto = corto.slice(0, -1);
                 web = "<a href='" + raw + "' target='_blank' rel='noopener' style='color:#104547;'>" + corto + "</a>";
             }
+            // Link a la ficha SEO al final del detalle (no al pie del popup: dos "Ver…" apilados confunden)
+            const ficha = (props.slug && window.buscafesFichas && window.buscafesFichas.has(props.slug))
+                ? "<a class='popup-ficha' href='/cafe/" + encodeURIComponent(props.slug) + "'>Ficha completa →</a>" : '';
             det.innerHTML =
                 "<p><strong>Dirección:</strong> " + (props['Dirección'] || 'Sin datos') + "</p>" +
                 "<p><strong>Sitio web:</strong> " + web + "</p>" +
-                window.bcHorarios.grilla(props);
+                window.bcHorarios.grilla(props) + ficha;
             det.dataset.cargado = '1';
             window.bcVerMas = (window.bcVerMas || 0) + 1;
             if (window.bcTrack) window.bcTrack('popup_ver_mas', { cafe_id: props.id });
@@ -6643,8 +6646,6 @@ app.layout = html.Div([
                                     </div>
                                     <button class='popup-vermas' onclick='window.togglePopupDetalle(this)'>Ver más</button>
                                     <div class='popup-detalle'></div>
-                                    ${props.slug && window.buscafesFichas && window.buscafesFichas.has(props.slug)
-                                        ? `<a class='popup-ficha' href='/cafe/${props.slug}'>Ver ficha</a>` : ''}
                                 `;
 
                                 window._popupProps = props;
