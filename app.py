@@ -3968,59 +3968,6 @@ app.index_string = r"""
 
 </head>
 <body>
-  <!-- Banner: abrir en navegador (solo iOS + Instagram WebView) -->
-  <div id="ig-webview-banner" style="display:none; position:fixed; top:0; left:0; right:0; z-index:99999; background:#104547; color:#fff; padding:12px 16px; font-family:'Montserrat',sans-serif; box-shadow:0 2px 8px rgba(0,0,0,0.2); align-items:center; justify-content:space-between; gap:10px;">
-    <span style="font-size:13px; line-height:1.3;">Para una carga más rápida, abrí Buscafes en tu navegador 🚀</span>
-    <div style="display:flex; gap:8px; align-items:center; flex-shrink:0;">
-      <button id="ig-webview-btn" style="background:#dac69a; color:#104547; border:none; border-radius:20px; padding:8px 16px; font-weight:700; font-size:13px; white-space:nowrap;">Abrir</button>
-      <button id="ig-webview-close" style="background:transparent; color:#fff; border:none; font-size:18px; line-height:1; padding:4px 6px; opacity:0.7;">✕</button>
-    </div>
-  </div>
-
-  <script>
-  (function() {
-    var ua = navigator.userAgent || navigator.vendor || window.opera;
-    var esInstagram = /Instagram/.test(ua);
-    var esIOS = /iPad|iPhone|iPod/.test(ua) && !window.MSStream;
-
-    if (esInstagram && esIOS) {
-      var banner = document.getElementById('ig-webview-banner');
-      function moverHeader(px) {
-        var h = document.querySelector('.app-header');
-        if (h) { h.style.top = px; return; }
-        document.addEventListener('DOMContentLoaded', function() {
-          var h2 = document.querySelector('.app-header');
-          if (h2) h2.style.top = px;
-        });
-      }
-
-      banner.style.display = 'flex';
-      document.body.style.paddingTop = '55px';
-      moverHeader('55px');
-
-      function trackear(nombre) {
-        if (window.appInsights && typeof window.appInsights.trackEvent === 'function') {
-          window.appInsights.trackEvent({ name: nombre });
-        }
-      }
-
-      trackear('ig_webview_banner_mostrado');
-
-      document.getElementById('ig-webview-btn').addEventListener('click', function() {
-        trackear('ig_webview_banner_abrir_click');
-        window.location.href = window.location.href;
-      });
-
-      document.getElementById('ig-webview-close').addEventListener('click', function() {
-        trackear('ig_webview_banner_descartado');
-        banner.style.display = 'none';
-        document.body.style.paddingTop = '';
-        moverHeader('0');
-      });
-    }
-  })();
-  </script>
-
   <!-- ===== PWA: registro del service worker + invitación a instalar ===== -->
   <div id="pwa-invitacion" role="dialog" aria-label="Instalar Buscafes" style="display:none; position:fixed; left:12px; right:12px; bottom:calc(77px + env(safe-area-inset-bottom, 0px)); z-index:2550; max-width:420px; margin:0 auto; background:#104547; color:#fff; padding:10px 12px 10px 16px; border-radius:12px; font-family:'Montserrat',sans-serif; box-shadow:0 2px 8px rgba(0,0,0,0.2); align-items:center; justify-content:space-between; gap:10px;">
     <span id="pwa-invitacion-texto" style="font-size:13px; line-height:1.3;"></span>
