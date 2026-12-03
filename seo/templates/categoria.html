@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block contenido %}
+<h1>{{ h1 }}</h1>
+<p class="intro">{{ intro }}</p>
+<p class="cobertura">{{ criterio }} Basado en reseñas procesadas hasta el {{ fecha_resenas_texto }}; no implica que todos los cafés de la ciudad estén evaluados con igual profundidad. <a href="/como-funciona">Cómo lo calculamos</a>.</p>
+
+<nav class="toc" aria-label="Contenido"><h2>En esta página</h2><ol>
+  {%- for s in secciones %}<li><a href="#{{ s.id }}">{{ s.nombre }}</a> ({{ s.cafes|length }})</li>{% endfor %}
+  {%- if resto %}<li><a href="#mas">Más cafés por barrio</a> ({{ resto_n }})</li>{% endif %}
+  <li><a href="#barrios">Por barrio</a></li>
+  <li><a href="#preguntas">Preguntas frecuentes</a></li>
+</ol></nav>
+
+{%- for s in secciones %}
+<section id="{{ s.id }}">
+  <h2>{{ s.nombre }}</h2>
+  {%- if s.intro %}<p>{{ s.intro }}</p>{% endif %}
+  <ol class="lista-cafes" start="{{ s.inicio }}">
+    {%- for x in s.cafes %}
+    <li>
+      <h3><a href="{{ x.url }}">{{ x.nombre }}</a></h3>
+      <p class="meta">{{ x.barrio }} · {{ x.cifra }}{% if x.cerrado %} · <strong>{{ x.aviso_corto }}</strong>{% endif %}</p>
+      {%- if x.parrafo %}<p>{{ x.parrafo }}</p>{% endif %}
+    </li>
+    {%- endfor %}
+  </ol>
+</section>
+{%- endfor %}
+
+{%- if resto %}
+<section id="mas">
+  <h2>Más cafés por barrio</h2>
+  {%- for b in resto %}
+  <h3>{{ b.barrio }}</h3>
+  <ul class="tabla-cafes">{% for x in b.cafes %}<li><a href="{{ x.url }}">{{ x.nombre }}</a> <span class="meta">{{ x.cifra }}</span></li>{% endfor %}</ul>
+  {%- endfor %}
+</section>
+{%- endif %}
+
+<section id="barrios">
+  <h2>Por barrio</h2>
+  <table class="dist"><thead><tr><th>Barrio</th><th>Cafés</th><th>% de los cafés del barrio</th></tr></thead><tbody>
+    {%- for b in distribucion %}<tr><td>{% if b.url %}<a href="{{ b.url }}">{{ b.barrio }}</a>{% else %}{{ b.barrio }}{% endif %}</td><td>{{ b.n }}</td><td>{{ b.pct }}</td></tr>{% endfor %}
+  </tbody></table>
+</section>
+
+<section id="preguntas">
+  <h2>Preguntas frecuentes</h2>
+  {%- for f in faq %}
+  <h3>{{ f.pregunta }}</h3>
+  <p>{{ f.respuesta }}</p>
+  {%- endfor %}
+</section>
+{% endblock %}

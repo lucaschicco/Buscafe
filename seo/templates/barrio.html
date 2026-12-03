@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block contenido %}
+<h1>{{ h1 }}</h1>
+<p class="intro">{{ intro }}</p>
+<p>{{ subzonas_texto }}</p>
+<p class="cobertura">Orden según la valoración en Google ajustada por cantidad de reseñas (no mostramos ratings). Basado en reseñas procesadas hasta el {{ fecha_resenas_texto }}. <a href="/como-funciona">Cómo lo calculamos</a>.</p>
+
+<nav class="toc" aria-label="Contenido"><h2>En esta página</h2><ol>
+  <li><a href="#cafes">Los cafés de {{ barrio }}</a> ({{ items|length }})</li>
+  {%- if resto %}<li><a href="#mas">Todos los demás</a> ({{ resto|length }})</li>{% endif %}
+  <li><a href="#categorias">Por tipo de café</a></li>
+  <li><a href="#preguntas">Preguntas frecuentes</a></li>
+</ol></nav>
+
+<section id="cafes">
+  <h2>Los cafés de {{ barrio }}</h2>
+  <ol class="lista-cafes">
+    {%- for x in items %}
+    <li>
+      <h3><a href="{{ x.url }}">{{ x.nombre }}</a></h3>
+      <p class="meta">{{ x.etiquetas }}{% if x.cerrado %} · <strong>{{ x.aviso_corto }}</strong>{% endif %}</p>
+      {%- if x.parrafo %}<p>{{ x.parrafo }}</p>{% endif %}
+    </li>
+    {%- endfor %}
+  </ol>
+</section>
+
+{%- if resto %}
+<section id="mas">
+  <h2>Todos los demás cafés de {{ barrio }}</h2>
+  <ul class="tabla-cafes">{% for x in resto %}<li><a href="{{ x.url }}">{{ x.nombre }}</a>{% if x.etiquetas %} <span class="meta">{{ x.etiquetas }}</span>{% endif %}</li>{% endfor %}</ul>
+</section>
+{%- endif %}
+
+<section id="categorias">
+  <h2>Por tipo de café</h2>
+  <ul>
+    {%- for c in categorias %}
+    <li>{% if c.url %}<a href="{{ c.url }}">{{ c.nombre }}</a>{% else %}{{ c.nombre }}{% endif %}: {{ c.texto }}</li>
+    {%- endfor %}
+  </ul>
+</section>
+
+<section id="preguntas">
+  <h2>Preguntas frecuentes</h2>
+  {%- for f in faq %}
+  <h3>{{ f.pregunta }}</h3>
+  <p>{{ f.respuesta }}</p>
+  {%- endfor %}
+</section>
+{% endblock %}

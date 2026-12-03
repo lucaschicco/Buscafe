@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block contenido %}
+<h1>{{ nombre }}</h1>
+{%- if aviso %}<p class="aviso"><strong>{{ aviso }}</strong> Mirá abajo cafés cercanos.</p>{% endif %}
+<p class="meta">{{ barrio }}{% if direccion %} · {{ direccion }}{% endif %}{% if especialidad %} · Café de especialidad{% endif %}</p>
+<p><a href="{{ url_maps }}" rel="nofollow">Ver en Google Maps</a> · <a href="{{ url_mapa }}">Ver en el mapa de buscafes</a>{% if sitio_web %} · <a href="{{ sitio_web }}" rel="nofollow">Sitio o redes</a>{% endif %}</p>
+
+<section id="resenas">
+  <h2>Qué dicen las reseñas de {{ nombre }}</h2>
+  <p class="cobertura">Síntesis propia de {{ n_resenas }} reseñas públicas de Google Maps procesadas hasta el {{ fecha_resenas_texto }}. No publicamos el texto de las reseñas.</p>
+  {%- if sintesis.destaca %}<h3>Qué destaca</h3><p>{{ sintesis.destaca }}</p>{% endif %}
+  {%- if sintesis.ocasion %}<h3>Para qué ocasión sirve</h3><p>{{ sintesis.ocasion }}</p>{% endif %}
+  {%- if sintesis.alertas %}<h3>Alertas recurrentes</h3><p>{{ sintesis.alertas }}</p>{% endif %}
+</section>
+
+{%- if atributos %}
+<section id="atributos">
+  <h2>Atributos con evidencia directa</h2>
+  <ul>{% for a in atributos %}<li>{{ a.texto[:1]|upper }}{{ a.texto[1:] }}: en {{ a.k }} de {{ n_resenas }} reseñas</li>{% endfor %}</ul>
+</section>
+{%- endif %}
+
+{%- if categorias %}
+<section id="categorias">
+  <h2>Aparece en</h2>
+  <ul>{% for c in categorias %}<li><a href="{{ c.url }}">{{ c.nombre }}</a>{% if c.cifra %}: {{ c.cifra }}{% endif %}</li>{% endfor %}
+  <li><a href="{{ url_barrio_o_mapa }}">Cafés en {{ barrio }}</a></li></ul>
+</section>
+{%- endif %}
+
+{%- if cercanos %}
+<section id="cercanos">
+  <h2>Cafés cerca de {{ nombre }}</h2>
+  <ul>{% for c in cercanos %}<li><a href="{{ c.url }}">{{ c.nombre }}</a> <span class="meta">a {{ c.distancia }}</span></li>{% endfor %}</ul>
+</section>
+{%- endif %}
+{% endblock %}

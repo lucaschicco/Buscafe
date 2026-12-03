@@ -1,0 +1,91 @@
+# Definición de las páginas SEO. Para la Fase 1b alcanza con agregar entradas acá.
+#
+# Evidencia directa: una reseña cuenta si matchea `directas` (regex sobre texto normalizado:
+# minúsculas, sin tildes) y no matchea `alertas`. Un café entra con >= min_resenas reseñas
+# distintas con evidencia y menos alertas que evidencias. Los tags de Firestore no alcanzan
+# solos (las menciones_aisladas son proxy).
+#
+# Orden: proporción bayesiana de reseñas con evidencia, (k + A*p0) / (n + A), con p0 = proporción
+# media de los incluidos. Desempate: score bayesiano del rating de Google (no se muestra).
+
+categorias:
+  - slug: japoneses
+    titulo: "Cafés y cafeterías japonesas en Buenos Aires"
+    h1: "Cafés y cafeterías japonesas en Buenos Aires"
+    texto_link: "Cafés japoneses"
+    atributo: "propuesta japonesa"
+    descripcion: "Cafeterías de Buenos Aires con concepto, pastelería o temática japonesa, elegidas por lo que dicen sus reseñas: cuántas lo mencionan y qué destacan."
+    criterio: "Cafés con al menos 2 reseñas distintas que mencionan explícitamente su concepto, sus productos o su temática japonesa. El matcha solo, el mochi solo o la pastelería \"asiática\" sin más no alcanzan."
+    min_resenas: 2
+    min_cafes: 5
+    min_por_seccion: 2        # una sección con menos cafés se disuelve y sus cafés van a su segunda mejor sección
+    max_con_parrafo: 40
+    # cafés con >= 2 reseñas que dicen coreano y < 2 que dicen japonés quedan afuera
+    excluir_si: {patron: "corea|korea", min: 2, salvo: {patron: "japon", min: 2}}
+    secciones:
+      - id: concepto
+        nombre: "Con concepto japonés"
+        intro: "Cafés donde las reseñas hablan de una ambientación, una estética o una propuesta japonesa."
+        directas: "estilo japo|ambienta\\w* japon|decora\\w* (de estilo |de estetica )?japon|estetica japon|rincon de japon|como (estar )?en japon|(duen|dueñ)\\w* japon|atendido por japon|japoneses (argentinos|atendiendo)|cafe japon|cafeteria japon|concepto japon|cultura japon|minimalis\\w* japon|salon japon"
+      - id: producto
+        nombre: "Con pastelería y productos japoneses"
+        intro: "Cafés que las reseñas recuerdan por su pastelería japonesa: cheesecake japonés, dorayaki, castella, taiyaki, sandos."
+        directas: "cheese ?cake japon|pasteleria (de inspiracion |de estilo )?japon|postres? japon|dulces? japon|tortas? japon|bizcocho japon|taiyaki|dorayaki|castella|wagashi|melon ?pan|onigiri|oniguiri|hojicha|manju|\\bsandos?\\b|inspiracion japon|tradicion japon|gastronomia japon"
+      - id: tematica
+        nombre: "Temáticos: kawaii, anime y manga"
+        intro: "Cafés con temática kawaii, anime o manga, según sus reseñas."
+        directas: "kawaii|anime|manga|otaku|ghibli|sanrio|hello kitty|cosplay"
+    alertas: ""
+    # para el dato propio y una pregunta frecuente: en cuántos cafés aparece cada uno
+    pregunta_terminos: "¿Qué producto japonés es el más mencionado?"
+    terminos_destacados:
+      "cheese ?cake japon": "el cheesecake japonés"
+      "dorayaki": "el dorayaki"
+      "taiyaki": "el taiyaki"
+      "castella": "la torta castella"
+      "\\bsandos?\\b": "los sandos"
+      "mochi": "el mochi"
+    exclusiones: []           # place_ids vetados a mano
+
+  - slug: para-trabajar
+    titulo: "Cafés para trabajar o estudiar en Buenos Aires"
+    h1: "Cafés para trabajar o estudiar en Buenos Aires"
+    texto_link: "Cafés para trabajar"
+    atributo: "trabajar o estudiar"
+    descripcion: "Cafeterías de Buenos Aires donde las reseñas cuentan que se puede trabajar o estudiar con la compu, con datos de enchufes, wifi y por barrio."
+    criterio: "Cafés con al menos 2 reseñas distintas que cuentan que fueron (o que el lugar sirve) para trabajar o estudiar, y con menos reseñas en contra (sin wifi, sin enchufes, no se puede trabajar) que a favor."
+    min_resenas: 2
+    min_cafes: 5
+    max_con_parrafo: 40
+    secciones:
+      - id: general
+        nombre: ""
+        directas: "(para|ir a|fui a|vine a|vengo a|voy a|vamos a)\\s+(trabajar|estudiar|laburar)|trabajar (con|un rato|tranquil|desde)|estudiar (tranquil|un rato|con)|(con|llevar|traer|usar|abrir) (la |mi |tu |una )?(notebook|laptop|compu|computadora|pc)\\b|home ?office|cowork|trabajo remoto|nomadas? digital"
+    alertas: "no (hay|tiene|tienen|cuenta con)\\s+(wi-?fi|enchufes?|internet)|wi-?fi (lento|malo|no funciona|no anda)|sin (wi-?fi|enchufes?)|no (se )?(puede|permiten|dejan|recomiendo) (para )?(trabajar|estudiar|usar)|no es (un lugar )?para (trabajar|estudiar)|prohib\\w*|dificil (trabajar|conseguir (un )?enchufe)"
+    pregunta_terminos: "¿Para qué van a estos cafés con la compu?"
+    terminos_destacados:
+      "trabajar": "trabajar"
+      "estudiar": "estudiar"
+      "home ?office|trabajo remoto|nomadas? digital": "hacer home office"
+      "cowork": "cowork"
+    extras:                   # cifras de apoyo (reseñas que lo mencionan sin alerta)
+      enchufes: "enchufe|tomacorriente"
+      wifi: "\\bwi-?fi\\b"
+    exclusiones: []
+
+barrios:
+  - slug: belgrano
+    nombre: "Belgrano"
+    titulo: "Mejores cafés en Belgrano: de especialidad, japoneses y para trabajar"
+    h1: "Mejores cafés en Belgrano"
+    texto_link: "Cafés en Belgrano"
+    descripcion: "Los cafés de Belgrano según sus reseñas: cuántos hay, cuáles son de especialidad, cuáles sirven para trabajar y qué los distingue. Belgrano R, C, Bajo Belgrano y Barrancas."
+    # sin polígonos: las subzonas solo se mencionan en el texto (decisión de Lucas)
+    subzonas: ["Belgrano R", "Belgrano C", "Bajo Belgrano", "Barrancas de Belgrano"]
+    min_cafes: 5
+    max_con_parrafo: 40
+
+fichas:
+  min_resenas_indexable: 10   # con menos, la ficha se genera con noindex
+  min_atributos_indexable: 2  # atributos con cifra (>= 2 reseñas) para que la síntesis tenga sustancia
+  cercanos: 5
