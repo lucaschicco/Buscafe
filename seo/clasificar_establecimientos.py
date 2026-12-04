@@ -45,7 +45,7 @@ RAIZ = Path(__file__).resolve().parent.parent
 LOCAL = RAIZ / "local"
 SALIDA = LOCAL / "seo"
 PATH_CRED = LOCAL / "serviceAccountKey.json"
-PATH_RES = LOCAL / "reseñas_consolidadas4.xlsx"
+PATH_RES = LOCAL / "reseñas_consolidadas5.xlsx"
 PATH_SNAPSHOT = SALIDA / "firestore_cafes.json"
 
 MODELO = "claude-haiku-5-5"

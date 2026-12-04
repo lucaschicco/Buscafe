@@ -9,7 +9,7 @@ Pipeline offline de las páginas SEO: arma, renderiza y publica el bundle que si
   python seo/generar_paginas_seo.py publicar    -> sube el bundle a Blob (contbuscafe/seo/sitio_latest.json, gzip).
                                                    Después: POST /admin/recargar-seo (o reiniciar la app).
   python seo/generar_paginas_seo.py respaldar-resenas
-                                                -> copia reseñas_consolidadas4.xlsx al contenedor PRIVADO 'respaldos'
+                                                -> copia reseñas_consolidadas5.xlsx al contenedor PRIVADO 'respaldos'
 
 Fecha honesta: cada página se renderiza sin fecha, se hashea, y si el hash es igual al del registro
 se conserva la fecha anterior. La misma fecha va a la página, al JSON-LD (dateModified), al registro
@@ -36,7 +36,7 @@ SALIDA = RAIZ / "local" / "seo"
 DIR_SITIO = SALIDA / "sitio"
 PATH_BUNDLE = SALIDA / "sitio_latest.json"
 PATH_REGISTRO = SALIDA / "paginas_seo.json"
-PATH_RESENAS = RAIZ / "local" / "reseñas_consolidadas4.xlsx"
+PATH_RESENAS = RAIZ / "local" / "reseñas_consolidadas5.xlsx"
 DOMINIO = "https://buscafes.com.ar"
 CONTENEDOR_PUBLICO = "contbuscafe"
 BLOB_BUNDLE = "seo/sitio_latest.json"
@@ -298,7 +298,7 @@ def respaldar_resenas():
         cont.create_container()   # sin public_access: privado
     if cont.get_container_properties().public_access:
         raise SystemExit(f"El contenedor '{CONTENEDOR_RESPALDOS}' es público: no subo las reseñas ahí.")
-    nombre = f"resenas_consolidadas4_{datetime.now():%Y%m%d_%H%M}.xlsx"
+    nombre = f"resenas_consolidadas5_{datetime.now():%Y%m%d_%H%M}.xlsx"
     with PATH_RESENAS.open("rb") as f:
         cont.upload_blob(nombre, f, overwrite=False)
     print(f"Respaldo: {CONTENEDOR_RESPALDOS}/{nombre}")

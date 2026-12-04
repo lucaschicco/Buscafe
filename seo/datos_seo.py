@@ -20,7 +20,7 @@ from pathlib import Path
 AQUI = Path(__file__).resolve().parent
 RAIZ = AQUI.parent
 SALIDA = RAIZ / "local" / "seo"
-PATH_RES = RAIZ / "local" / "reseñas_consolidadas4.xlsx"
+PATH_RES = RAIZ / "local" / "reseñas_consolidadas5.xlsx"
 PATH_CAFES = SALIDA / "cafes_completo.json"
 PATH_CACHE_RES = SALIDA / "resenas_cache.pkl"
 
