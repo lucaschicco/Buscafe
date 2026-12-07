@@ -85,6 +85,36 @@ barrios:
     min_cafes: 5
     max_con_parrafo: 40
 
+ciudad:                       # /cafes: página resumen con cifras de toda la ciudad
+  titulo: "Cafés en Buenos Aires: cuántos hay, en qué barrios y cómo son"
+  h1: "Cafés en Buenos Aires, en números"
+  texto_link: "Todos los cafés de Buenos Aires"
+  descripcion: "Cuántas cafeterías hay en la Ciudad de Buenos Aires, cuántas son de especialidad o de cadena, qué barrios tienen más y qué cuentan sus reseñas. Datos propios de buscafes."
+  min_cafes_barrio_proporcion: 30   # para rankings por proporción: barrios con al menos 30 cafés
+  min_locales_cadena: 5
+  min_resenas: 2
+  # cifra = cafés con >= 2 reseñas distintas que lo mencionan y menos reseñas en contra que a favor
+  atributos:
+    - nombre: "Pet friendly"
+      directas: "pet ?friendly|dog ?friendly|mascota|perr(o|os|ito|itos|a|as) (son |es |somos )?(bienvenid|admitid|permitid)|(aceptan|dejan|permiten) (entrar con )?(perr|mascota)|con (mi|nuestr[oa]s?|el|la|los) perr|agua para (los )?perr"
+      alertas: "no (aceptan|dejan|permiten|admiten) (entrar con |el ingreso de )?(perr|mascota)|no (es|son) pet|sin mascota"
+    - nombre: "Con mesas afuera o patio"
+      directas: "mesas? (afuera|en la vereda|sobre la vereda|al aire libre|exterior)|terraza|patio|aire libre|en la vereda"
+      alertas: ""
+    - nombre: "Con opciones sin TACC"
+      directas: "sin tacc|celiac|sin gluten|libre de gluten|gluten ?free"
+      alertas: "no (hay|tienen|tiene|ofrecen) (nada |opciones |productos )?(sin tacc|sin gluten|para celiac|apt)"
+    - nombre: "Con opciones veganas"
+      directas: "vegan[oa]s?|plant ?based"
+      alertas: "no (hay|tienen|tiene|ofrecen) (nada |opciones |muchas opciones )?vegan"
+    - nombre: "Con brunch"
+      directas: "brunch"
+      alertas: ""
+    - nombre: "Para trabajar o estudiar"
+      categoria: para-trabajar
+    - nombre: "Con propuesta japonesa"
+      categoria: japoneses
+
 fichas:
   min_resenas_indexable: 10   # con menos, la ficha se genera con noindex
   min_atributos_indexable: 2  # atributos con cifra (>= 2 reseñas) para que la síntesis tenga sustancia

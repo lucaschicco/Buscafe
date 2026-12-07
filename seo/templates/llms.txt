@@ -9,6 +9,9 @@ Hechos canónicos:
 - Solo se listan cafeterías: bares, bodegones y restaurantes quedan afuera de las guías.
 - Metodología: {{ dominio }}/como-funciona
 - Contacto: buscafes.ai@gmail.com · Instagram: https://www.instagram.com/buscafes.ai
+{%- for p in ciudad %}
+- Resumen con cifras de toda la ciudad (cafés por barrio, especialidad, cadenas): [{{ p.titulo }}]({{ dominio }}{{ p.ruta }})
+{%- endfor %}
 {%- if categorias %}
 
 ## Guías por categoría

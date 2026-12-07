@@ -158,6 +158,7 @@ def servir(ruta):
 def registrar(server, verificar_admin, al_recargar=None):
     """Rutas Flask sobre app.server. Se registran antes de que Dash atienda su catch-all."""
 
+    @server.route('/cafes', strict_slashes=False)   # página resumen; /cafes/ -> 301 a /cafes en servir()
     @server.route('/cafes/<slug>')
     @server.route('/barrio/<slug>')
     @server.route('/cafe/<slug>')

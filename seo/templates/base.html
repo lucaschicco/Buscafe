@@ -48,6 +48,10 @@
     ul.tabla-cafes li { break-inside: avoid; margin-bottom: 4px; }
     table.dist { border-collapse: collapse; width: 100%; font-size: 14px; }
     table.dist th, table.dist td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--borde); }
+    ul.cifras { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 16px 0; }
+    ul.cifras li { background: #f6f2e6; border-radius: 8px; padding: 10px 12px; font-size: 14px; }
+    ul.cifras strong { display: block; font-size: 24px; color: var(--verde); }
+    .tabla-scroll { overflow-x: auto; }
     footer.sitio { border-top: 1px solid var(--borde); margin-top: 40px; padding: 20px 16px 32px; font-size: 14px; }
     footer.sitio .cols { max-width: 820px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 24px; }
     footer.sitio ul { list-style: none; padding: 0; margin: 6px 0 0; }
@@ -78,6 +82,7 @@
       {%- endfor %}
       <div><h3>Buscafes</h3><ul>
         <li><a href="/">Mapa de cafés</a></li>
+        <li><a href="/cafes">Cafés en Buenos Aires</a></li>
         <li><a href="/como-funciona">Cómo funciona</a></li>
         <li><a href="https://www.instagram.com/buscafes.ai">Instagram</a></li>
       </ul></div>

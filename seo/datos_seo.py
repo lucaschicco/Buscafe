@@ -262,3 +262,76 @@ def cercanos(cafe, cafes, k=5):
     otros = [(haversine_m(cafe, c), c) for c in cafes.values()
              if c["id"] != cafe["id"] and c.get("latitud") is not None and not c["cerrado"]]
     return sorted(otros, key=lambda x: x[0])[:k]
+
+
+# ---------------------------------------------------------------- ciudad (/cafes)
+# Barrios como los guarda Firestore -> como se escriben (CABA tiene 48 barrios)
+NOMBRE_BARRIO = {"Agronomia": "Agronomía", "Boca": "La Boca", "Constitucion": "Constitución",
+                 "Nueva Pompeya": "Nueva Pompeya", "San Cristobal": "San Cristóbal", "San Nicolas": "San Nicolás",
+                 "Velez Sarsfield": "Vélez Sarsfield", "Villa Gral. Mitre": "Villa General Mitre",
+                 "Villa Ortuzar": "Villa Ortúzar", "Villa Pueyrredon": "Villa Pueyrredón"}
+
+
+def nombre_barrio(b):
+    return NOMBRE_BARRIO.get(b, b)
+
+
+# Cómo se escribe cada marca (en Firestore varias están sin tildes)
+NOMBRE_CADENA = {"cafe martinez": "Café Martínez", "tienda de cafe": "Tienda de Café",
+                 "tostado cafe club": "Tostado Café Club", "kopi cafe": "Kopi Café", "le ble": "Le Blé",
+                 "gorrion": "Gorrión", "molina panaderia cafe": "Molina Panadería Café"}
+
+
+def marca_cadena(nombre):
+    """'Café Martínez - Caballito (Av. ...)' -> 'cafe martinez'"""
+    return norm(nombre).split(" - ")[0].split(" (")[0].strip()
+
+
+def datos_ciudad(cfg, cafes, selecciones, cats_cfg):
+    """Cifras agregadas de toda la ciudad. cfg: bloque `ciudad` de categorias_seo.yml."""
+    abiertos = [c for c in cafes.values() if not c["cerrado"]]
+    n = len(abiertos)
+    min_b = cfg.get("min_cafes_barrio_proporcion", 30)
+    por_barrio = Counter(c.get("barrio") for c in abiertos if c.get("barrio"))
+    esp_barrio = Counter(c.get("barrio") for c in abiertos if c.get("barrio") and c.get("especialidad"))
+    esp = sum(esp_barrio.values()) + sum(1 for c in abiertos if not c.get("barrio") and c.get("especialidad"))
+    barrios = [{"nombre": b, "n": k, "esp": esp_barrio[b], "pct_esp": esp_barrio[b] / k}
+               for b, k in sorted(por_barrio.items(), key=lambda kv: (-kv[1], kv[0]))]
+    grandes = [b for b in barrios if b["n"] >= min_b]
+
+    # cadenas: marca con al menos `min_locales_cadena` locales entre los marcados es_cadena
+    cadena = [c for c in abiertos if c.get("es_cadena")]
+    originales = {}
+    for c in cadena:
+        originales.setdefault(marca_cadena(c["nombre"]), Counter())[c["nombre"].split(" - ")[0].split(" (")[0].strip()] += 1
+    marcas = Counter(marca_cadena(c["nombre"]) for c in cadena)
+    top_cadenas = [{"nombre": NOMBRE_CADENA.get(m) or originales[m].most_common(1)[0][0], "n": k}
+                   for m, k in marcas.most_common() if k >= cfg.get("min_locales_cadena", 5)]
+
+    # atributos: cafés con >= min_resenas reseñas distintas que lo mencionan y menos alertas que evidencias
+    atributos = []
+    for a in cfg.get("atributos") or []:
+        if a.get("categoria"):
+            con = [x["cafe"] for x in selecciones.get(a["categoria"], []) if not x["cafe"]["cerrado"]]
+        else:
+            con = []
+            for c in abiertos:
+                ev, al = evidencia(c, a["directas"], a.get("alertas", ""))
+                if len(ev) >= cfg.get("min_resenas", 2) and al < len(ev):
+                    con.append(c)
+        cuenta = Counter(c.get("barrio") for c in con)
+        top = max(grandes, key=lambda b: (cuenta[b["nombre"]] / b["n"], b["n"]), default=None)
+        atributos.append({"nombre": a["nombre"], "n": len(con), "pct": len(con) / n if n else 0,
+                          "url": f"/cafes/{a['categoria']}" if a.get("categoria") and any(
+                              c["slug"] == a["categoria"] for c in cats_cfg) else "",
+                          "barrio_top": top["nombre"] if top and cuenta[top["nombre"]] >= 2 else "",
+                          "pct_barrio_top": cuenta[top["nombre"]] / top["n"] if top else 0})
+    atributos.sort(key=lambda x: -x["n"])
+
+    n_res = [len(c["reseñas"]) for c in abiertos]
+    return {"n": n, "esp": esp, "pct_esp": esp / n if n else 0, "barrios": barrios,
+            "n_barrios": len(por_barrio),
+            "top_esp": sorted(grandes, key=lambda b: (-b["pct_esp"], -b["n"]))[:5],
+            "min_b": min_b, "n_cadena": len(cadena), "pct_cadena": len(cadena) / n if n else 0,
+            "top_cadenas": top_cadenas, "atributos": atributos,
+            "n_resenas": sum(n_res), "mediana_resenas": sorted(n_res)[len(n_res) // 2] if n_res else 0}

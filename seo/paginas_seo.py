@@ -36,8 +36,11 @@ def url_mapa(c):
     return f"/?cafe={c['id']}"
 
 
+RAIZ_GUIAS = ("Cafés en Buenos Aires", "/cafes")   # todas las guías cuelgan de la página resumen
+
+
 def migas(*pares):
-    return [{"nombre": n, "ruta": r} for n, r in (("Inicio", "/"),) + pares]
+    return [{"nombre": n, "ruta": r} for n, r in (("Inicio", "/"), RAIZ_GUIAS) + pares]
 
 
 def jsonld_migas(m):
@@ -255,7 +258,7 @@ def pagina_barrio(cfg, datos, cats_cfg, red, fecha_res):
                 "faq": faq}
 
     ruta = f"/barrio/{cfg['slug']}"
-    return {"ruta": ruta, "tipo": "barrio", "plantilla": "barrio.html", "indexable": n >= cfg.get("min_cafes", 5),
+    return {"ruta": ruta, "tipo": "barrio", "nombre_barrio": cfg["nombre"], "plantilla": "barrio.html", "indexable": n >= cfg.get("min_cafes", 5),
             "titulo": cfg["titulo"], "texto_link": cfg["texto_link"], "descripcion": cfg["descripcion"], "migas": m,
             "jsonld": lambda f: jsonld_coleccion(ruta, cfg["titulo"], cfg["descripcion"], datos["cafes"], faq, m, f),
             "contexto": contexto, "cafes": datos["cafes"],
@@ -327,3 +330,82 @@ def pagina_cafe(c, cafes, membresias, fichas_ids, barrios_con_pagina, red, fecha
                           "cifra": f"{n} reseñas, {con_cifra} atributos con cifra", "score": "",
                           "alertas": len(attrs["alertas"]), "evidencia": "; ".join(f"{t} ({k})" for t, k in
                                                                                   [(a["texto"], a["k"]) for a in lista_attrs][:5])}]}
+
+
+# ---------------------------------------------------------------- ciudad (/cafes)
+def pagina_ciudad(cfg, datos, paginas_guia, fecha_res):
+    """paginas_guia: páginas de categoría y barrio ya armadas (para enlazarlas)."""
+    n = datos["n"]
+    con_pagina = {p["ruta"]: p for p in paginas_guia if p["indexable"]}
+    url_barrio = {p["nombre_barrio"]: p["ruta"] for p in paginas_guia if p["tipo"] == "barrio" and p["ruta"] in con_pagina}
+    b1, b2, b3 = (datos["barrios"] + [None] * 3)[:3]
+    nb = D.nombre_barrio
+    top_esp = datos["top_esp"][0] if datos["top_esp"] else None
+    intro = (f"Buscafes tiene relevadas {miles(n)} cafeterías abiertas en los {datos['n_barrios']} barrios de la Ciudad "
+             f"de Buenos Aires. {miles(datos['esp'])} son de especialidad ({pct(datos['pct_esp'])}) y "
+             f"{miles(datos['n_cadena'])} son locales de cadena ({pct(datos['pct_cadena'])}). "
+             f"{nb(b1['nombre'])} es el barrio con más cafés ({b1['n']}), seguido por {nb(b2['nombre'])} ({b2['n']}) "
+             f"y {nb(b3['nombre'])} ({b3['n']}).")
+    cifras_clave = [
+        {"cifra": miles(n), "texto": "cafeterías relevadas"},
+        {"cifra": miles(datos["esp"]), "texto": f"de especialidad ({pct(datos['pct_esp'])})"},
+        {"cifra": miles(datos["n_cadena"]), "texto": f"locales de cadena ({pct(datos['pct_cadena'])})"},
+        {"cifra": miles(datos["n_resenas"]), "texto": "reseñas analizadas"},
+    ]
+    indep = n - datos["n_cadena"]
+    faq = [
+        {"pregunta": "¿Cuántas cafeterías hay en Buenos Aires?",
+         "respuesta": f"Buscafes tiene relevadas {miles(n)} cafeterías abiertas en la Ciudad de Buenos Aires, repartidas "
+                      f"en sus {datos['n_barrios']} barrios. Bares, bodegones y restaurantes no se cuentan."},
+        {"pregunta": "¿Qué barrio de Buenos Aires tiene más cafés?",
+         "respuesta": f"{nb(b1['nombre'])}, con {b1['n']} cafeterías ({pct(b1['n'] / n)} de la ciudad). Le siguen "
+                      f"{nb(b2['nombre'])} ({b2['n']}) y {nb(b3['nombre'])} ({b3['n']})."},
+    ]
+    if top_esp:
+        faq.append({"pregunta": "¿Qué barrio tiene más cafés de especialidad?",
+                    "respuesta": f"En cantidad, {nb(max(datos['barrios'], key=lambda b: b['esp'])['nombre'])}. "
+                                 f"En proporción (entre barrios con al menos {datos['min_b']} cafés), "
+                                 f"{nb(top_esp['nombre'])}: {top_esp['esp']} de sus {top_esp['n']} cafés son de "
+                                 f"especialidad ({pct(top_esp['pct_esp'])}, contra {pct(datos['pct_esp'])} en toda la ciudad)."})
+    if datos["top_cadenas"]:
+        c1 = datos["top_cadenas"][0]
+        faq.append({"pregunta": "¿Cuántas cafeterías de Buenos Aires son de cadena?",
+                    "respuesta": f"{miles(datos['n_cadena'])} de {miles(n)} ({pct(datos['pct_cadena'])}); las otras "
+                                 f"{miles(indep)} son independientes. La cadena con más locales relevados es "
+                                 f"{c1['nombre']}, con {c1['n']}."})
+    m = [{"nombre": "Inicio", "ruta": "/"}, {"nombre": RAIZ_GUIAS[0], "ruta": RAIZ_GUIAS[1]}]
+    ruta = RAIZ_GUIAS[1]
+
+    def jsonld(f):
+        return [
+            {"@context": "https://schema.org", "@type": "CollectionPage", "name": cfg["titulo"],
+             "description": cfg["descripcion"], "url": DOMINIO + ruta, "inLanguage": "es-AR", "dateModified": f,
+             "isPartOf": {"@type": "WebSite", "name": "Buscafes", "url": DOMINIO + "/"},
+             "hasPart": [{"@type": "WebPage", "name": p["titulo"], "url": DOMINIO + r} for r, p in con_pagina.items()]},
+            jsonld_migas(m),
+            {"@context": "https://schema.org", "@type": "FAQPage",
+             "mainEntity": [{"@type": "Question", "name": q["pregunta"],
+                             "acceptedAnswer": {"@type": "Answer", "text": q["respuesta"]}} for q in faq]},
+        ]
+
+    contexto = {
+        "h1": cfg["h1"], "intro": intro, "cifras_clave": cifras_clave,
+        "fecha_resenas_texto": _fecha_texto(fecha_res), "n": miles(n), "pct_esp": pct(datos["pct_esp"]),
+        "barrios": [{"nombre": nb(b["nombre"]), "url": url_barrio.get(b["nombre"], ""), "n": b["n"],
+                     "pct_ciudad": pct(b["n"] / n), "esp": b["esp"], "pct_esp": pct(b["pct_esp"])}
+                    for b in datos["barrios"]],
+        "top_esp": [{"nombre": nb(b["nombre"]), "url": url_barrio.get(b["nombre"], ""), "esp": b["esp"], "n": b["n"],
+                     "pct_esp": pct(b["pct_esp"])} for b in datos["top_esp"]],
+        "min_b": datos["min_b"], "n_cadena": miles(datos["n_cadena"]), "pct_cadena": pct(datos["pct_cadena"]),
+        "n_indep": miles(indep), "top_cadenas": datos["top_cadenas"],
+        "atributos": [dict(a, pct=pct(a["pct"]), barrio_top=nb(a["barrio_top"]) if a["barrio_top"] else "",
+                           pct_barrio_top=pct(a["pct_barrio_top"])) for a in datos["atributos"]],
+        "guias_categoria": [{"url": r, "texto": p.get("texto_link", p["titulo"])}
+                            for r, p in con_pagina.items() if p["tipo"] == "categoria"],
+        "guias_barrio": [{"url": r, "texto": p.get("texto_link", p["titulo"])}
+                         for r, p in con_pagina.items() if p["tipo"] == "barrio"],
+        "faq": faq,
+    }
+    return {"ruta": ruta, "tipo": "ciudad", "plantilla": "ciudad.html", "indexable": True,
+            "titulo": cfg["titulo"], "texto_link": cfg["texto_link"], "descripcion": cfg["descripcion"],
+            "migas": m, "jsonld": jsonld, "contexto": contexto, "cafes": []}

@@ -80,8 +80,14 @@ def md_simple_a_html(texto):
     return "\n".join(bloques)
 
 
-def pagina_como_funciona():
+def pagina_como_funciona(datos_ciudad, fecha_res):
     texto = (AQUI / "como_funciona.md").read_text(encoding="utf-8")
+    # cifras vivas: {n_cafes}, {n_barrios}, {n_resenas}, {mediana_resenas}, {fecha_resenas}
+    miles = lambda n: f"{n:,}".replace(",", ".")
+    for k, v in {"n_cafes": miles(datos_ciudad["n"]), "n_barrios": str(datos_ciudad["n_barrios"]),
+                 "n_resenas": miles(datos_ciudad["n_resenas"]), "mediana_resenas": str(datos_ciudad["mediana_resenas"]),
+                 "fecha_resenas": fecha_texto(fecha_res)}.items():
+        texto = texto.replace("{" + k + "}", v)
     borrador = re.search(r"^BORRADOR\s*$", texto, re.M) is not None
     m = migas(("Cómo funciona", "/como-funciona"))
     return {
@@ -151,7 +157,10 @@ def armar_paginas(red, registro, refrescar=False):
     for pid, c in sorted(enlazados.items(), key=lambda kv: kv[1]["slug"]):
         paginas.append(P.pagina_cafe(c, cafes, membresias.get(pid, []), fichas_ids, barrios_con_pagina, red,
                                      fecha_res, cfg["fichas"]))
-    paginas.append(pagina_como_funciona())
+    guias = [p for p in paginas if p["tipo"] in ("categoria", "barrio")]
+    datos_ciudad = D.datos_ciudad(cfg["ciudad"], cafes, selecciones, cfg.get("categorias") or [])
+    paginas.append(P.pagina_ciudad(cfg["ciudad"], datos_ciudad, guias, fecha_res))
+    paginas.append(pagina_como_funciona(datos_ciudad, fecha_res))
     return paginas, redirecciones, gone
 
 
@@ -226,6 +235,7 @@ def construir(modo="placeholder", max_usd=3.0, refrescar=False, limite=None):
                + "</urlset>\n")
     llms = env.get_template("llms.txt").render(
         dominio=DOMINIO, n_cafes=n_cafes_publicables(), fecha_texto=fecha_texto(hoy),
+        ciudad=[dict(v, ruta=r) for r, v in nuevo_registro.items() if v["tipo"] == "ciudad"],
         categorias=[dict(v, ruta=r) for r, v in nuevo_registro.items() if v["tipo"] == "categoria" and v["indexable"]],
         barrios=[dict(v, ruta=r) for r, v in nuevo_registro.items() if v["tipo"] == "barrio" and v["indexable"]])
 
@@ -262,7 +272,7 @@ def n_cafes_publicables():
     """Cafés que pueden aparecer en las guías (mismo universo que las páginas)."""
     import datos_seo as D
     cafes, *_ = D.cargar()
-    return f"{len(cafes):,}".replace(",", ".")
+    return f"{sum(1 for c in cafes.values() if not c['cerrado']):,}".replace(",", ".")
 
 
 # ---------------------------------------------------------------- Blob

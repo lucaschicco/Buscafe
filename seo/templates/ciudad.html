@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block contenido %}
+<h1>{{ h1 }}</h1>
+<p class="intro">{{ intro }}</p>
+
+<ul class="cifras">
+  {%- for c in cifras_clave %}
+  <li><strong>{{ c.cifra }}</strong> {{ c.texto }}</li>
+  {%- endfor %}
+</ul>
+<p class="cobertura">Solo cafeterías: bares, bodegones y restaurantes no se cuentan. Datos de buscafes con reseñas procesadas hasta el {{ fecha_resenas_texto }}. <a href="/como-funciona">Cómo lo calculamos</a>. ¿Buscás un café puntual? <a href="/">Usá el mapa</a>.</p>
+
+<nav class="toc" aria-label="Contenido"><h2>En esta página</h2><ol>
+  <li><a href="#barrios">Cafés por barrio</a></li>
+  <li><a href="#especialidad">Cafés de especialidad</a></li>
+  <li><a href="#cadenas">Cadenas e independientes</a></li>
+  <li><a href="#resenas">Qué cuentan las reseñas</a></li>
+  <li><a href="#guias">Guías</a></li>
+  <li><a href="#preguntas">Preguntas frecuentes</a></li>
+</ol></nav>
+
+<section id="barrios">
+  <h2>Cafés por barrio</h2>
+  <div class="tabla-scroll"><table class="dist">
+    <thead><tr><th>Barrio</th><th>Cafés</th><th>% de la ciudad</th><th>De especialidad</th></tr></thead>
+    <tbody>
+      {%- for b in barrios %}
+      <tr><td>{% if b.url %}<a href="{{ b.url }}">{{ b.nombre }}</a>{% else %}{{ b.nombre }}{% endif %}</td><td>{{ b.n }}</td><td>{{ b.pct_ciudad }}</td><td>{{ b.esp }} ({{ b.pct_esp }})</td></tr>
+      {%- endfor %}
+    </tbody>
+  </table></div>
+</section>
+
+<section id="especialidad">
+  <h2>Cafés de especialidad</h2>
+  <p>El {{ pct_esp }} de las cafeterías relevadas son de especialidad. Los barrios donde pesan más (entre los que tienen al menos {{ min_b }} cafés):</p>
+  <ol>
+    {%- for b in top_esp %}
+    <li>{% if b.url %}<a href="{{ b.url }}">{{ b.nombre }}</a>{% else %}{{ b.nombre }}{% endif %}: {{ b.esp }} de {{ b.n }} ({{ b.pct_esp }})</li>
+    {%- endfor %}
+  </ol>
+</section>
+
+<section id="cadenas">
+  <h2>Cadenas e independientes</h2>
+  <p>{{ n_cadena }} cafés son locales de cadena ({{ pct_cadena }}) y {{ n_indep }} son independientes. Las cadenas con más locales relevados:</p>
+  <table class="dist">
+    <thead><tr><th>Cadena</th><th>Locales</th></tr></thead>
+    <tbody>{% for c in top_cadenas %}<tr><td>{{ c.nombre }}</td><td>{{ c.n }}</td></tr>{% endfor %}</tbody>
+  </table>
+</section>
+
+<section id="resenas">
+  <h2>Qué cuentan las reseñas</h2>
+  <p>Cuántos cafés tienen al menos 2 reseñas distintas que lo mencionan (y menos reseñas en contra que a favor):</p>
+  <div class="tabla-scroll"><table class="dist">
+    <thead><tr><th>Según sus reseñas</th><th>Cafés</th><th>% de la ciudad</th><th>Barrio donde más pesa</th></tr></thead>
+    <tbody>
+      {%- for a in atributos %}
+      <tr><td>{% if a.url %}<a href="{{ a.url }}">{{ a.nombre }}</a>{% else %}{{ a.nombre }}{% endif %}</td><td>{{ a.n }}</td><td>{{ a.pct }}</td><td>{% if a.barrio_top %}{{ a.barrio_top }} ({{ a.pct_barrio_top }}){% endif %}</td></tr>
+      {%- endfor %}
+    </tbody>
+  </table></div>
+  <p class="cobertura">"Barrio donde más pesa": el de mayor proporción entre los barrios con al menos {{ min_b }} cafés. Un café que no suma puede tenerlo igual: solo contamos lo que aparece en las reseñas.</p>
+</section>
+
+<section id="guias">
+  <h2>Guías</h2>
+  {%- if guias_categoria %}
+  <h3>Por tipo de café</h3>
+  <ul>{% for g in guias_categoria %}<li><a href="{{ g.url }}">{{ g.texto }}</a></li>{% endfor %}</ul>
+  {%- endif %}
+  {%- if guias_barrio %}
+  <h3>Por barrio</h3>
+  <ul>{% for g in guias_barrio %}<li><a href="{{ g.url }}">{{ g.texto }}</a></li>{% endfor %}</ul>
+  {%- endif %}
+</section>
+
+<section id="preguntas">
+  <h2>Preguntas frecuentes</h2>
+  {%- for f in faq %}
+  <h3>{{ f.pregunta }}</h3>
+  <p>{{ f.respuesta }}</p>
+  {%- endfor %}
+</section>
+{% endblock %}
