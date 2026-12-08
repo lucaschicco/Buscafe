@@ -4815,24 +4815,62 @@ app.index_string = r"""
       // Ubicar
       const btnLocate = document.getElementById('btn-nav-locate');
       if (btnLocate) {
+        // Seguimiento continuo: 1er toque arranca watchPosition y centra el mapa;
+        // el mapa sigue a la persona hasta que lo arrastre (ahí solo se mueve el punto).
+        // Con el seguimiento activo, un toque re-centra si se había arrastrado, o lo apaga.
+        let watchId = null;
+        let seguirMapa = false;
+        let primeraPos = false;
+        let ultimaPos = null;
+
+        function detenerSeguimiento() {
+            if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+            watchId = null;
+            seguirMapa = false;
+            btnLocate.classList.remove('active');
+            if (window._userLocationMarker) {
+                window._userLocationMarker.remove();
+                window._userLocationMarker = null;
+            }
+        }
+
+        function engancharDragMapa(map) {
+            if (map._buscafesDragHook) return;
+            map._buscafesDragHook = true;
+            map.on('dragstart', function() { seguirMapa = false; });
+        }
+
         btnLocate.addEventListener('click', function() {
             if (!navigator.geolocation) {
                 window.showToast('Tu dispositivo no soporta geolocalización');
                 return;
             }
+            const map = window._buscafesMap;
+            if (watchId !== null) {
+                if (!seguirMapa && ultimaPos && map) {
+                    seguirMapa = true;
+                    map.setView(ultimaPos, Math.max(map.getZoom(), 15), {animate: true});
+                } else {
+                    detenerSeguimiento();
+                }
+                return;
+            }
             btnLocate.classList.add('active');
-            navigator.geolocation.getCurrentPosition(
+            seguirMapa = true;
+            primeraPos = true;
+            if (map) engancharDragMapa(map);
+            watchId = navigator.geolocation.watchPosition(
                 function(position) {
-                    const lat = position.coords.latitude;
-                    const lng = position.coords.longitude;
+                    const latlng = [position.coords.latitude, position.coords.longitude];
+                    ultimaPos = latlng;
                     // Usar la instancia del mapa capturada por el init hook
                     const map = window._buscafesMap;
-                    if (map) {
-                        map.setView([lat, lng], 15, {animate: true});
-                        // Agregar marcador de posición
-                        const existing = window._userLocationMarker;
-                        if (existing) existing.remove();
-                        window._userLocationMarker = L.circleMarker([lat, lng], {
+                    if (!map) return;
+                    engancharDragMapa(map);
+                    if (window._userLocationMarker) {
+                        window._userLocationMarker.setLatLng(latlng);
+                    } else {
+                        window._userLocationMarker = L.circleMarker(latlng, {
                             radius: 8,
                             fillColor: '#104547',
                             color: 'white',
@@ -4840,13 +4878,22 @@ app.index_string = r"""
                             fillOpacity: 0.9
                         }).addTo(map);
                     }
-                    btnLocate.classList.remove('active');
+                    if (primeraPos) {
+                        primeraPos = false;
+                        map.setView(latlng, 15, {animate: true});
+                    } else if (seguirMapa) {
+                        map.panTo(latlng, {animate: true});
+                    }
                 },
                 function(error) {
-                    window.showToast('No se pudo obtener tu ubicación');
-                    btnLocate.classList.remove('active');
+                    // Un timeout suelto con el seguimiento ya andando no lo corta.
+                    if (error.code === 3 && ultimaPos) return;
+                    window.showToast(error.code === 1
+                        ? 'Permiso de ubicación denegado'
+                        : 'No se pudo obtener tu ubicación');
+                    detenerSeguimiento();
                 },
-                { enableHighAccuracy: true, timeout: 10000 }
+                { enableHighAccuracy: true, timeout: 15000, maximumAge: 5000 }
             );
           });
       }
@@ -6968,12 +7015,15 @@ app.clientside_callback(
 
 app.clientside_callback(
     """
-    function(search_value, nombres) {
-        if (!search_value || search_value.length < 2) return [];
+    function(search_value, nombres, seleccionados) {
+        // Los valores ya elegidos tienen que seguir en options: si no, Dash los
+        // borra del value cuando se vacía la búsqueda (p.ej. al cerrar el panel).
+        var sel = Array.isArray(seleccionados) ? seleccionados : (seleccionados ? [seleccionados] : []);
+        var out = sel.map(function(n) { return {label: n, value: n}; });
+        if (!search_value || search_value.length < 2) return out;
         var q = search_value.toLowerCase();
-        var out = [];
-        for (var i = 0; i < nombres.length && out.length < 50; i++) {
-            if (nombres[i].toLowerCase().indexOf(q) !== -1) {
+        for (var i = 0; i < nombres.length && out.length < 50 + sel.length; i++) {
+            if (sel.indexOf(nombres[i]) === -1 && nombres[i].toLowerCase().indexOf(q) !== -1) {
                 out.push({label: nombres[i], value: nombres[i]});
             }
         }
@@ -6983,6 +7033,7 @@ app.clientside_callback(
     Output('nombre-filter', 'options'),
     Input('nombre-filter', 'search_value'),
     State('nombres-store', 'data'),
+    State('nombre-filter', 'value'),
     prevent_initial_call=True
 )
 
