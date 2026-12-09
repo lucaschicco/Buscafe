@@ -329,6 +329,7 @@ PUB_MAPEO_INVERSO = {v: k for k, v in PUB_MAPEO_BOOLS.items()}
 from buscador_motor import buscar as motor_buscar, BAYES_C, BAYES_M, norm as norm_buscador
 from buscador_nombres import construir_indice, buscar_por_nombre, parece_nombre, terminos_desde_vocab
 from destacados import destacados as destacados_popup, frecuencias_productos
+import eventos as eventos_mod
 
 BUSCADOR_DIAS = ['Domingo', 'Lunes', 'Martes', 'Miercoles', 'Jueves', 'Viernes', 'Sabado']
 
@@ -3022,6 +3023,44 @@ def comunidad():
                 padding: 0 16px 14px;
             }
     
+            /* ── EVENTOS ── */
+            .evento-card {
+                display: flex; gap: 12px;
+                padding: 12px 0;
+                border-bottom: 1px solid var(--gris-borde);
+            }
+            .seccion-preview .evento-card:last-child,
+            .seccion-content .evento-card:last-of-type { border-bottom: none; }
+            .evento-fecha {
+                flex-shrink: 0; width: 46px; height: 50px;
+                border-radius: 10px; background: var(--verde); color: white;
+                display: flex; flex-direction: column; align-items: center; justify-content: center;
+            }
+            .evento-fecha-dia { font-size: 19px; font-weight: 800; line-height: 1; }
+            .evento-fecha-mes { font-size: 11px; font-weight: 600; text-transform: uppercase; margin-top: 2px; }
+            .evento-info { min-width: 0; flex: 1; }
+            .evento-cafe { font-size: 12px; font-weight: 700; color: var(--verde); }
+            .evento-titulo { font-size: 14px; font-weight: 700; color: #222; margin: 2px 0; }
+            .evento-cuando { font-size: 12px; color: #444; }
+            .evento-rel {
+                background: #f5a623; color: white; font-weight: 700;
+                font-size: 10px; padding: 1px 6px; border-radius: 8px; margin-right: 2px;
+            }
+            .evento-desc { font-size: 13px; color: #444; margin-top: 6px; line-height: 1.4; }
+            .evento-dir { font-size: 12px; color: var(--texto-suave); margin-top: 4px; }
+            .evento-acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+            .evento-btn {
+                font-size: 12px; font-weight: 600; text-decoration: none;
+                padding: 5px 10px; border-radius: 14px;
+                background: var(--verde); color: white;
+            }
+            .evento-btn-sec { background: white; color: var(--verde); border: 1px solid var(--verde); }
+            .evento-cta {
+                font-size: 12px; color: var(--texto-suave); text-align: center;
+                padding: 12px 8px 4px; line-height: 1.5;
+            }
+            .evento-cta a { color: var(--verde); font-weight: 600; }
+
             /* ── COMENTARIOS ── */
             .comment-card {
                 padding: 12px 0;
@@ -3427,29 +3466,23 @@ def comunidad():
                 </div>
             </div>
     
-            <!-- SECCIÓN: Eventos (próximamente) -->
+            <!-- SECCIÓN: Eventos (se llena en el servidor desde Firestore `eventos`) -->
             <div class="seccion" id="sec-eventos">
                 <div class="seccion-header" onclick="toggleSeccion('sec-eventos')">
                     <div class="seccion-header-left">
                         <div class="seccion-icon">📅</div>
                         <div>
-                            <div class="seccion-titulo">
-                                Eventos
-                                <span class="pronto-badge">✨ Próximamente</span>
-                            </div>
-                            <div class="seccion-subtitulo">Novedades de las cafeterías</div>
+                            <div class="seccion-titulo">Eventos</div>
+                            <div class="seccion-subtitulo">Lo que se viene en las cafeterías</div>
                         </div>
                     </div>
                     <span class="seccion-chevron">▼</span>
                 </div>
-    
+
+                <div class="seccion-preview">__EVENTOS_PREVIEW__</div>
+
                 <div class="seccion-body">
-                    <div class="seccion-content">
-                        <div class="empty-state">
-                            <div class="empty-icon">📅</div>
-                            <p>Pronto vas a poder ver eventos,<br>promociones y novedades de tus cafeterías.</p>
-                        </div>
-                    </div>
+                    <div class="seccion-content">__EVENTOS_CUERPO__</div>
                 </div>
             </div>
     
@@ -3714,9 +3747,12 @@ def comunidad():
     </body>
     </html>
     '''
+    ev_preview, ev_cuerpo = eventos_mod.bloques_html(eventos_mod.leer_eventos(get_admin_db), geo_lookup)
     return (html
     .replace("__FIREBASE_CONFIG_COMUNIDAD__", json.dumps(firebase_config_comunidad))
     .replace("__PWA_HEAD__", PWA_HEAD)
+    .replace("__EVENTOS_PREVIEW__", ev_preview)
+    .replace("__EVENTOS_CUERPO__", ev_cuerpo)
     .replace("__GEO_LOOKUP__", json.dumps(geo_lookup, ensure_ascii=False))
 )
 
@@ -3925,6 +3961,8 @@ app.index_string = r"""
         freno_en_login: h.login_requerido,
         busco: h.busqueda_enviada,
         clickeo_resultado: h.resultado_click,
+        uso_filtros: Object.keys(window.bcFiltrosUsados || {}).length > 0,
+        filtros_usados: Object.keys(window.bcFiltrosUsados || {}).sort().join(','),
         interactuo: (h.mapa_movido || h.pin_click || h.buscador_abierto ||
                      h.busqueda_enviada || h.resultado_click)
       });
@@ -6962,7 +7000,45 @@ app.clientside_callback(
                 if (abiertoAhora?.length) {
                     feats = feats.filter(f => window.bcHorarios.abiertoAhora(f.properties));
                 }
-                
+
+                // 📊 Tracking de filtros: un evento por valor agregado/quitado.
+                // Se compara contra el último estado aplicado, así los valores
+                // persistidos de la carga inicial no cuentan como uso.
+                try {
+                    const actual = {
+                        barrio: barrios || [],
+                        caracteristica: features || [],
+                        dia: dias || [],
+                        abierto_ahora: abiertoAhora || [],
+                        nombre: nombre || [],
+                        rating: (rating?.length === 2) ? [rating[0] + '-' + rating[1]] : []
+                    };
+                    const prev = window._bcFiltrosPrev;
+                    window._bcFiltrosPrev = actual;
+                    window.bcFiltrosUsados = window.bcFiltrosUsados || {};
+                    if (prev && !isMapMove && !isInitial && window.bcTrack) {
+                        const resultados = feats.length;
+                        Object.keys(actual).forEach(function(filtro) {
+                            const a = actual[filtro], p = prev[filtro] || [];
+                            if (filtro === 'rating') {
+                                if (a[0] !== p[0]) {
+                                    window.bcFiltrosUsados[filtro] = true;
+                                    window.bcTrack('filtro_usado', {filtro: filtro, valor: a[0] || '', accion: 'cambiar', resultados: resultados});
+                                }
+                                return;
+                            }
+                            a.filter(v => !p.includes(v)).forEach(function(v) {
+                                window.bcFiltrosUsados[filtro] = true;
+                                // del filtro por nombre no mandamos qué café: solo que se usó
+                                window.bcTrack('filtro_usado', {filtro: filtro, valor: filtro === 'nombre' ? '' : String(v), accion: 'agregar', resultados: resultados});
+                            });
+                            p.filter(v => !a.includes(v)).forEach(function(v) {
+                                window.bcTrack('filtro_usado', {filtro: filtro, valor: filtro === 'nombre' ? '' : String(v), accion: 'quitar', resultados: resultados});
+                            });
+                        });
+                    }
+                } catch (e) { /* el tracking nunca rompe el filtrado */ }
+
                 // 🔒 CASO NOMBRE: PRIORIDAD ABSOLUTA
                 if (nombre?.length) {
                     resolve({
