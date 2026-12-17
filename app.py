@@ -327,6 +327,7 @@ PUB_MAPEO_INVERSO = {v: k for k, v in PUB_MAPEO_BOOLS.items()}
 
 # --- Buscador: universo de cafés en memoria ---
 from buscador_motor import buscar as motor_buscar, BAYES_C, BAYES_M, norm as norm_buscador
+from buscador_motor import RADIO_CERCA_M
 from buscador_nombres import construir_indice, buscar_por_nombre, parece_nombre, terminos_desde_vocab
 from destacados import destacados as destacados_popup, frecuencias_productos
 import eventos as eventos_mod
@@ -365,6 +366,8 @@ def cargar_data_buscador():
                          for dia in BUSCADOR_DIAS},
             'direccion': d.get('direccion', ''),
             'sitio_web': d.get('sitio_web', ''),
+            'lat': d.get('latitud'),
+            'lon': d.get('longitud'),
             'tags': t,
         }
         todos.append(cafe)
@@ -407,6 +410,8 @@ SCHEMA DEL JSON DE SALIDA:
     "condiciones": [],          // ver "CONDICIONES" abajo
     "keywords_excluir": [],     // señales a EXCLUIR (para consultas por negación)
     "abierto_ahora": false,     // true solo si piden horario actual
+    "horario": null,            // día y/o hora puntual, ver regla 14: {{"dia": "jueves"|"hoy"|"manana"|null, "hora": "20:00"|null, "modo": "a_las"|"despues_de"}}
+    "ubicacion": null,          // lugar más preciso que un barrio, ver regla 7: {{"tipo": "punto", "referencia": "..."}} o {{"tipo": "calle", "calle": "..."}}
     "orden": "rating_bayesiano" | "producto"   // producto = rankear por intensidad/menciones del hero
   }},
   "nota_para_respuesta": ""     // aclaraciones que la app debe comunicar (ej: "aclarar que no hay datos de precios")
@@ -572,14 +577,26 @@ REGLAS:
    ATENCIÓN: esta regla NO aplica a ACTIVIDADES (estudiar, trabajar, leer, videollamadas). Esas son intenciones funcionales, siguen el Ejemplo 3, y sí llevan directas, pero en su forma CORTA ("estudiar", "trabajar", "leer"), que es la que la base usa realmente dentro de ideal_para. La forma larga "ideal para X" casi no existe en los tags: matchea 39 cafés de 2.631 y hace que la condición se resuelva siempre por proxy. Ocasión = con quién. Actividad = para qué.
 5. Consultas emocionales o de mal momento: agregar en keywords_excluir señales de mal trato ("atención deficiente", "mala onda").
 6. Negaciones ("nada de Instagram", "no turístico"): lo rechazado va SOLO en keywords_excluir (lista plana, no condiciones). NUNCA crees una condición para lo negado: una condición con los dos grupos vacíos no se puede cumplir nunca y hunde la cobertura de todo el resultado. Si la consulta es solo una negación, la lista de condiciones puede quedar vacía.
-7. "Cerca mío" / "cerca de X" donde X no es un barrio de la lista: si podés mapearlo a uno o más barrios de la lista (Obelisco->San Nicolas, Microcentro->San Nicolas y Monserrat, Caminito->Boca, Plaza Italia->Palermo), hacelo, agregando todos los barrios que correspondan a "barrios"; si no, nota_para_respuesta pidiendo el barrio.
+7. UBICACIÓN. Si X es un barrio de la lista, va en "barrios" y "ubicacion" queda null. Si es más preciso que un barrio:
+   - PUNTO (una esquina, una dirección con altura o un lugar conocido: "cerca de Independencia y 9 de Julio", "por el Obelisco", "Corrientes 1500", "a dos cuadras de Plaza Serrano"): "ubicacion": {{"tipo": "punto", "referencia": "..."}}. La referencia va SIEMPRE como esquina ("Calle y Calle") o dirección ("Calle altura") de CABA, nunca como nombre de lugar: los lugares conocidos traducilos a su esquina (Obelisco -> "Corrientes y 9 de Julio", Plaza Serrano -> "Serrano y Honduras", Plaza de Mayo -> "Avenida de Mayo y Bolivar", Plaza Italia -> "Santa Fe y Sarmiento"). Sin tildes ni abreviaturas raras. Además completá "barrios" con el o los barrios de esa zona (se usan solo si no se puede ubicar la esquina).
+   - CALLE sin esquina ni altura ("cafés sobre Defensa", "por Billinghurst", "en la calle Thames"): "ubicacion": {{"tipo": "calle", "calle": "Defensa"}}, solo el nombre de la calle. En "barrios" van únicamente los que el usuario nombró: una calle cruza varios barrios, no los infieras.
+   - Zona amplia sin un punto claro (Microcentro, "el bajo", "la zona sur"): mapeala a barrios como siempre (Microcentro -> San Nicolas y Monserrat) y "ubicacion" queda null.
+   - "Cerca mío" sin lugar: "ubicacion" null y nota_para_respuesta pidiendo el barrio o una esquina.
 8. Términos técnicos de specialty raros (anaeróbicos, EK43, Slayer, geisha, marcas de tostadores): UNA condición tipo "producto" con el término y sus variantes en keywords_directas. Los fallbacks más amplios (ej "v60", "filtrado") van en keywords_proxy de esa MISMA condición, con el límite de la excepción angosta de arriba. Nunca una condición aparte para el fallback.
 9. ORDEN DE CONDICIONES = IMPORTANCIA SEMÁNTICA: la condición en la posición 0 es la intención más literal/específica del usuario; las siguientes, en orden decreciente de importancia. Dentro de una condición NO hay orden de prioridad entre los keywords de un mismo grupo: la jerarquía la da el grupo (directas vs proxy), no la posición en la lista.
 10. keywords en minúsculas y sin tildes.
 11. Máximo 4 keywords_directas y máximo 6 keywords_proxy por condición -- hasta 10 keywords_proxy si keywords_directas quedó vacío, porque ahí los proxies son la única red disponible. Máximo 5 condiciones en total. Además del tope, keywords_directas se rige por el criterio estricto de arriba: solo formulaciones que un tag usaría, y ante la duda una menos.
 12. Si piden más de 3 resultados o listas largas ("todas las de capital", "nombrame 10"): modo "busqueda" normal, y en nota_para_respuesta: "aclarar que el buscador muestra máximo 3".
 13. BOOLEANOS = SOLO PEDIDOS EXPLÍCITOS Y LITERALES: usalos únicamente cuando el usuario pide ese atributo puntual con esas palabras (ej: "que acepte mascotas", "con delivery", "acceso para silla de ruedas"). NUNCA infieras un booleano a partir de un deseo de calidad o estilo (ej: "buenas tortas", "rico café", "lugar lindo") — esos deseos van como condición de producto/ambiente, nunca en booleanos, porque un booleano es un filtro duro sin relajación y un dato incompleto puede dejar afuera resultados válidos. En particular, "Pasteleria Artesanal" tiene datos incompletos en la base: nunca la agregues por inferencia, y si el usuario la pide explícitamente, agregá también keywords de producto equivalentes ("pasteleria", "tortas caseras") DENTRO de esa misma condición para no perder resultados por falta de dato.
-14. HORARIOS más allá de "abierto ahora": si piden algo sobre horarios que no sea el momento actual (ej: "abre temprano", "cierra tarde", "abre los domingos", "qué días abre"), modo "sin_data" — no filtramos ni ordenamos por ese criterio de horario específico, solo por "abierto ahora" en este instante. Completá igual las condiciones respondibles si las hay (para no perder la parte respondible de la consulta), y en nota_para_respuesta aclarar que no filtramos por ese horario puntual pero el horario completo de cada café está disponible en su ficha.
+14. HORARIOS. Son filtros, nunca condiciones; modo "busqueda".
+   - "Abierto ahora", "ahora", "en este momento": "abierto_ahora": true y "horario": null.
+   - Día y/o hora puntual: "horario": {{"dia": ..., "hora": ..., "modo": ...}} y "abierto_ahora": false.
+     dia: el día de la semana en minúsculas y sin tildes ("jueves", "miercoles", "sabado"); "hoy" si dice hoy / esta noche / esta tarde; "manana" si dice mañana (el día siguiente); null si no nombra ningún día.
+     hora: "HH:MM" en 24 hs ("8 de la noche" -> "20:00", "post 20hs" -> "20:00", "a las 9 de la mañana" -> "09:00"); null si solo pide un día ("que abra los domingos").
+     modo: "despues_de" si dice después de / desde / post / más tarde de / de noche; "a_las" si dice a las / para las / a eso de, o si solo pide un día.
+     Pedidos sin hora exacta: "cierra tarde", "abierto de noche", "para la noche" -> hora "21:00", modo "despues_de"; "abre temprano", "temprano a la mañana" -> hora "08:00", modo "a_las".
+     Ej: "cafés abiertos un jueves después de las 20" -> "horario": {{"dia": "jueves", "hora": "20:00", "modo": "despues_de"}}.
+   - Preguntas sobre el horario de UN café puntual ("¿qué días abre Café Rivas?") siguen siendo modo "sin_data", con nota_para_respuesta aclarando que el horario completo está en la ficha de cada café.
 15. NUNCA PONGAS UN KEYWORD QUE CONTENGA A OTRO DEL MISMO GRUPO. El matching busca la frase
    completa adentro del tag: si ya pusiste "plantas", esa sola keyword YA encuentra los tags
    "lleno de plantas", "muchas plantas" y "plantas naturales". Agregarlas no suma ni un café
@@ -674,6 +691,57 @@ def traducir_consulta(consulta: str) -> dict | None:
     except Exception as e:
         print(f'traducir_consulta error: {e}')
         return None
+
+
+# --- Buscador: ubicación más precisa que un barrio ---
+# El traductor devuelve la referencia como esquina o dirección de CABA ("Independencia y
+# 9 de Julio", "Corrientes 1500"); acá se geocodifica con el normalizador de direcciones del
+# GCBA (USIG): gratis, sin clave y entiende esquinas. Si falla, quedan los barrios que el
+# traductor completó como respaldo.
+_CACHE_GEO = {}   # referencia normalizada -> (lat, lon, direccion) o None
+
+def geocodificar_caba(referencia: str):
+    clave = norm_buscador(referencia)
+    if clave in _CACHE_GEO:
+        return _CACHE_GEO[clave]
+    out = None
+    try:
+        r = requests.get('https://servicios.usig.buenosaires.gob.ar/normalizar/',
+                         params={'direccion': referencia, 'geocodificar': 'TRUE', 'srid': 4326},
+                         timeout=10)   # medido: a veces tarda ~9 s
+        for d in (r.json().get('direccionesNormalizadas') or []):
+            co = d.get('coordenadas') or {}
+            if d.get('cod_partido') == 'caba' and co.get('x') and co.get('y'):
+                out = (float(co['y']), float(co['x']), d.get('direccion', referencia))
+                break
+    except Exception as e:
+        print(f'geocodificar_caba error ({referencia}): {e}')
+        return None   # no se cachea: puede ser un corte momentáneo
+    if len(_CACHE_GEO) > 2000:
+        _CACHE_GEO.clear()
+    _CACHE_GEO[clave] = out
+    return out
+
+
+def aplicar_ubicacion(tr: dict) -> dict:
+    """Convierte filtros.ubicacion (del traductor) en los filtros duros del motor:
+    punto -> cerca_de (radio alrededor de la esquina geocodificada; reemplaza a los barrios,
+             porque una esquina suele estar en el borde de varios)
+    calle -> calle (el café tiene que estar sobre esa calle según su dirección)
+    No muta tr: devuelve una copia si cambia algo."""
+    f = (tr or {}).get('filtros') or {}
+    u = f.get('ubicacion')
+    if not isinstance(u, dict):
+        return tr
+    f = dict(f)
+    if u.get('tipo') == 'punto' and u.get('referencia'):
+        g = geocodificar_caba(u['referencia'])
+        if g:
+            f['cerca_de'] = {'lat': g[0], 'lon': g[1], 'radio_m': RADIO_CERCA_M, 'direccion': g[2]}
+            f['barrios'] = []
+    elif u.get('tipo') == 'calle' and u.get('calle'):
+        f['calle'] = u['calle']
+    return {**tr, 'filtros': f}
 
 
 # --- Buscador: endpoint /buscar ---
@@ -801,7 +869,9 @@ def buscar_endpoint():
     if ref is not None:
         ref.set({'fecha': hoy, 'usos': usos + 1}, merge=True)
 
-    # 6. motor, con hora argentina explícita
+    # 6. motor, con hora argentina explícita. Antes, la ubicación pedida (esquina / calle)
+    #    se convierte en filtros del motor; tr queda con eso para el log.
+    tr = aplicar_ubicacion(tr)
     res = motor_buscar(tr, CAFES_BUSCADOR, ahora=datetime.utcnow() - timedelta(hours=3))
 
     # 7. respuesta + lo que aporte el lookup por nombre (sugerencia / café que no tenemos)
@@ -857,9 +927,22 @@ PLANTILLAS_BUSCADOR = {
     'cafe_no_encontrado':    'Esa cafetería todavía no la tengo en el mapa. Si la conocés, sugerila y la sumo ☕',
 }
 
-def _ficha(cafe, ev):
+_DIA_MOSTRAR = {'Miercoles': 'miércoles', 'Sabado': 'sábado'}
+
+def _horario_dia(cafe, dia):
+    """'jueves 08:00–00:00' / 'jueves cerrado' para el día que pidió el usuario."""
+    o, c = (cafe.get('horarios') or {}).get(dia) or (None, None)
+    nombre = _DIA_MOSTRAR.get(dia, dia.lower())
+    if _a_minutos(o) is None or _a_minutos(c) is None:
+        return f'{nombre} cerrado'
+    return f'{nombre} {o}–{c}'
+
+
+def _ficha(cafe, ev, horario=None):
     """Arma la mini-ficha de un resultado: qué es + POR QUÉ apareció + qué NO se
-    encontró (si la cobertura no es 100%, para que el frontend pueda mostrarlo)."""
+    encontró (si la cobertura no es 100%, para que el frontend pueda mostrarlo).
+    horario: (dia, hora_min, modo) si la consulta pidió un día/hora -> se muestra el
+    horario de ese día."""
     heroes = cafe['tags'].get('productos_hero', [])
 
     productos, vistos_prod = [], set()
@@ -881,6 +964,12 @@ def _ficha(cafe, ev):
 
     faltantes = [intencion for _, intencion in ev['faltantes']]
 
+    extra = {}
+    if horario:
+        extra['horario_hoy'] = _horario_dia(cafe, horario[0])
+    if ev.get('distancia_m') is not None:
+        extra['distancia_m'] = ev['distancia_m']
+
     return {
         'id': cafe['id'],
         'nombre': cafe['nombre'],
@@ -889,6 +978,7 @@ def _ficha(cafe, ev):
         'reviews': cafe['reviews'],
         'direccion': cafe.get('direccion', ''),
         'sitio_web': cafe.get('sitio_web', ''),
+        **extra,
         'evidencia': {
             'productos': productos,
             'ambiente': ambiente,
@@ -1058,7 +1148,8 @@ def _hubo_filtros(tr):
     f = (tr or {}).get('filtros') or {}
     conds = [c for c in (f.get('condiciones') or [])
              if (c.get('keywords_directas') or c.get('keywords_proxy') or c.get('keywords'))]
-    return bool(conds or f.get('barrios') or f.get('booleanos') or f.get('abierto_ahora'))
+    return bool(conds or f.get('barrios') or f.get('booleanos') or f.get('abierto_ahora')
+                or f.get('horario') or f.get('ubicacion'))
 
 
 def armar_respuesta(res, tr=None):
@@ -1106,7 +1197,7 @@ def armar_respuesta(res, tr=None):
         'modo': modo,
         'nivel_cobertura': nivel,
         'mensaje': mensaje,
-        'resultados': [_ficha(c, ev) for c, ev in resultados],
+        'resultados': [_ficha(c, ev, res.get('horario')) for c, ev in resultados],
     }
 
 
@@ -6061,7 +6152,9 @@ app.index_string = r"""
       if (r.direccion) {
         var dir = document.createElement('div');
         dir.className = 'buscador-resultado-meta';
-        dir.textContent = '📍 ' + r.direccion;
+        dir.textContent = '📍 ' + r.direccion +
+          (r.distancia_m != null ? ' · a ' + (r.distancia_m < 1000 ? r.distancia_m + ' m'
+            : (r.distancia_m / 1000).toFixed(1).replace('.', ',') + ' km') : '');
         card.appendChild(dir);
       }
       if (r.horario_hoy) {

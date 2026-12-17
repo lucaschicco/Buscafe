@@ -9,7 +9,8 @@ Diseño:
 - Matching por FRASE completa (no AND de palabras sueltas), con flexibilidad morfológica
   por palabra ('roll de canela' no matchea 'roll de chocolate y canela'; 'flat-white'
   matchea 'flat white').
-- Filtros DUROS (sin excepción): barrios, booleanos, abierto_ahora, keywords_excluir.
+- Filtros DUROS (sin excepción): barrios, booleanos, abierto_ahora, horario (día/hora pedidos),
+  cerca_de (radio alrededor de un punto ya geocodificado), calle, keywords_excluir.
 - CONDICIONES (filtros["condiciones"], viene del prompt del traductor): cada una representa
   UNA intención independiente del usuario, con sus propios keywords/variantes/proxies
   adentro (matcheo OR interno -- cualquiera de esos keywords alcanza para dar la condición
@@ -60,6 +61,7 @@ Para testeo local: cargar tags_cafes_limpio.json + basenueva46.xlsx con cargar_d
 """
 
 import json
+import math
 import re
 import unicodedata
 from functools import lru_cache
@@ -204,6 +206,54 @@ def nombre_base(nombre: str) -> str:
     return re.split(r" - | \(", str(nombre))[0].strip()
 
 
+# Dedupe de sucursales en el top 3 (ver misma_marca). Las genéricas no cuentan como
+# palabra propia de una marca: "Cafe" no es la misma marca que "Cafe Tortoni".
+_CONECTORES_MARCA = {"de", "del", "y", "e", "and", "x"}
+_ARTICULOS_MARCA = {"el", "la", "los", "las", "le", "il", "the"}
+_GENERICAS_MARCA = _CONECTORES_MARCA | _ARTICULOS_MARCA | {
+    "cafe", "caffe", "coffee", "cafeteria", "cafecito", "bar", "confiteria", "panaderia",
+    "specialty", "especialidad", "house", "casa", "san", "resto", "bakery", "shop",
+    # palabras comunes que por sí solas no identifican una marca
+    "nuevo", "nueva", "esquina", "rincon", "sabores", "dolce", "alma", "tres", "union",
+    "ventana", "gato", "punto", "buen", "buena",
+}
+
+
+def _tokens_marca(nombre: str) -> list:
+    return re.findall(r"[a-z0-9]+", norm(nombre_base(nombre)))
+
+
+def misma_marca(nombre: str, marcas: list) -> bool:
+    """True si el café es de una marca que ya está en `marcas` (listas de tokens, ver
+    _tokens_marca). Se mira el prefijo de palabras en común P y cuántas palabras propias
+    tiene (k: no genéricas, >= 3 letras):
+      - P es el nombre corto entero y k >= 1: "Feca" / "Feca Valle", "Rita" / "Rita
+        Specialty", "Tostado" / "Tostado Cafe Club"; pero no "Cafe Bar" / "Cafe Bar
+        Imperio" ni "Sabores" / "Sabores de Hogar" (k = 0);
+      - o P tiene 2+ palabras, no termina en conector y k >= 1 ("Rita Specialty Coffee
+        Vuelta de Obligado" / "RITA® Specialty Coffee 11 de Septiembre", "Dulce Hora
+        Medrano" / "Dulce Hora VDP"; pero no "Estacion de Cafe" / "Estacion de sabores").
+        Si P arranca con artículo hace falta k >= 2 o 3+ palabras: "El Gato Negro" /
+        "El Gato de Chapa" y "La Nueva Armonia" / "La Nueva Banca" no son la misma marca.
+    Sin esto el top 3 salía con dos Rita (11 de 422 búsquedas del benchmark del 13/12/2026)."""
+    t = _tokens_marca(nombre)
+    for m in marcas:
+        corta, larga = (m, t) if len(m) <= len(t) else (t, m)
+        n = 0
+        while n < len(corta) and corta[n] == larga[n]:
+            n += 1
+        P = corta[:n]
+        k = sum(1 for w in P if w not in _GENERICAS_MARCA and len(w) >= 3)
+        if k == 0:
+            continue
+        if n == len(corta):
+            return True
+        if n >= 2 and P[-1] not in _CONECTORES_MARCA:
+            if P[0] not in _ARTICULOS_MARCA or k >= 2 or n >= 3:
+                return True
+    return False
+
+
 # ==================== CARGA DE DATA (testeo local) ====================
 
 def to_bool(v):
@@ -246,6 +296,9 @@ def cargar_data_local(ruta_tags="tags_cafes_limpio.json", ruta_base="basenueva46
                 "Es una cadena", "Tiene opciones sin tacc", "Cafe de especialidad", "Pasteleria Artesanal"]},
             "horarios": {dia: (r[f"{dia}_open"], r[f"{dia}_close"]) for dia in
                          ["Domingo", "Lunes", "Martes", "Miercoles", "Jueves", "Viernes", "Sabado"]},
+            "direccion": r.get("Dirección", ""),
+            "lat": r.get("Latitud"),
+            "lon": r.get("Longitud"),
             "tags": t,
         })
     return cafes
@@ -315,6 +368,138 @@ def _esta_abierto(cafe, ahora=None):
     if ci_min < ap_min:  # cierra pasada la medianoche (ej. 09:00 a 02:00)
         return ahora_min >= ap_min or ahora_min <= ci_min
     return ap_min <= ahora_min <= ci_min
+
+
+# ==================== HORARIO PEDIDO (día / hora puntual) ====================
+# filtros["horario"] = {"dia": "Jueves" | None, "hora": "20:00" | None,
+#                       "modo": "a_las" | "despues_de"}
+# Lo arma el traductor para "abierto un jueves después de las 20", "a las 8 de la mañana",
+# "que abra los domingos". Es filtro duro, como abierto_ahora.
+#   - dia None  -> el día de `ahora` (hoy, hora argentina).
+#   - hora None -> alcanza con que abra ese día.
+#   - "a_las":      abierto a esa hora y con MARGEN_A_LAS minutos por delante (un café
+#                   que cierra 20:05 no sirve para "a las 20").
+#   - "despues_de": al menos MARGEN_DESPUES_DE minutos abierto desde esa hora en adelante
+#                   ("después de las 20": uno que cierra 20:30 no da para sentarse).
+# Cafés sin horario cargado ese día quedan afuera: no podemos prometer que estén abiertos.
+
+DIAS_SEMANA = ["Lunes", "Martes", "Miercoles", "Jueves", "Viernes", "Sabado", "Domingo"]
+_DIA_CANONICO = {d.lower(): d for d in DIAS_SEMANA}
+MARGEN_A_LAS = 30
+MARGEN_DESPUES_DE = 60
+
+
+def dia_canonico(dia):
+    """'miércoles' / 'Sábado' / 'jueves' -> 'Miercoles' / 'Sabado' / 'Jueves'; None si no es un día."""
+    if not dia:
+        return None
+    return _DIA_CANONICO.get(norm(str(dia)).strip())
+
+
+def _franja(cafe, dia):
+    """(apertura, cierre) en minutos desde la medianoche de `dia`; el cierre pasa de 1440
+    si cierra después de medianoche. None si ese día no tiene horario."""
+    ap, ci = cafe["horarios"].get(dia, (None, None))
+    a, c = _a_minutos(ap), _a_minutos(ci)
+    if a is None or c is None:
+        return None
+    if c <= a:   # 09:00 a 02:00, o 00:00 a 00:00 (24 hs)
+        c += 1440
+    return a, c
+
+
+def abierto_en(cafe, dia, hora_min=None, modo="a_las"):
+    """True si el café cumple el horario pedido ese día (ver comentario de arriba)."""
+    hoy = _franja(cafe, dia)
+    if hora_min is None:
+        return hoy is not None
+    franjas = [hoy] if hoy else []
+    # lo que quedó abierto del día anterior pasada la medianoche ("el jueves a la 1" lo
+    # cubre un café que el miércoles cierra a las 02:00)
+    previo = _franja(cafe, DIAS_SEMANA[DIAS_SEMANA.index(dia) - 1])
+    if previo and previo[1] > 1440:
+        franjas.append((previo[0] - 1440, previo[1] - 1440))
+    for a, c in franjas:
+        if modo == "despues_de":
+            if c - max(a, hora_min) >= MARGEN_DESPUES_DE:
+                return True
+        elif a <= hora_min and c - hora_min >= MARGEN_A_LAS:
+            return True
+    return False
+
+
+def resolver_horario(horario, ahora=None):
+    """Normaliza filtros["horario"] -> (dia, hora_min, modo), o None si no pide nada usable."""
+    if not isinstance(horario, dict):
+        return None
+    hoy = (ahora or datetime.now()).weekday()
+    pedido = norm(horario.get("dia") or "").strip()
+    # el traductor no sabe qué día es hoy: "mañana" llega literal y se resuelve acá
+    dia = DIAS_SEMANA[(hoy + 1) % 7] if pedido == "manana" else dia_canonico(pedido)
+    hora_min = _a_minutos(horario.get("hora"))
+    if dia is None and hora_min is None and pedido != "hoy":
+        return None
+    if dia is None:   # sin día, "hoy" o algo que no es un día
+        dia = DIAS_SEMANA[hoy]
+    modo = horario.get("modo") if horario.get("modo") in ("a_las", "despues_de") else "a_las"
+    return dia, hora_min, modo
+
+
+# ==================== UBICACIÓN (cerca de un punto / sobre una calle) ====================
+# filtros["cerca_de"] = {"lat": .., "lon": .., "radio_m": ..}: lo completa app.py después de
+#   geocodificar la referencia que dio el traductor ("Independencia y 9 de Julio").
+# filtros["calle"] = "Defensa": el café tiene que estar sobre esa calle según su dirección.
+# Los dos son filtros duros.
+
+RADIO_CERCA_M = 1000
+
+
+def distancia_m(lat1, lon1, lat2, lon2):
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp, dl = p2 - p1, math.radians(lon2 - lon1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * 6371000 * math.asin(math.sqrt(a))
+
+
+# prefijos que no forman parte del nombre de la calle ("Av. Belgrano" es "belgrano")
+_PREFIJOS_CALLE = {"av", "avda", "avenida", "calle", "pje", "pasaje", "boulevard", "bv", "blvd",
+                   "diagonal", "diag", "pres", "presidente", "gral", "general", "dr", "doctor",
+                   "tte", "cnel", "ing", "int"}
+
+
+# abreviaturas de Google en las direcciones ("Av. Sta. Fe 3253")
+_ABREV_CALLE = {"sta": "santa", "sto": "santo", "pte": "presidente"}
+
+
+def _palabras_calle(texto):
+    ws = [_ABREV_CALLE.get(w, w) for w in re.findall(r"[a-z0-9]+", norm(texto))]
+    return [w for w in ws if w not in _PREFIJOS_CALLE]
+
+
+def calle_de(direccion):
+    """'Av. Belgrano 1612' -> ['belgrano']; 'Av. 9 de Julio 1000' -> ['9','de','julio'].
+    Si la dirección trae basura antes de una coma ('43008450, Brasil 401'), se usa el
+    primer tramo que tenga forma de calle + número; si ninguno tiene número ('Av. Donado'),
+    el primer tramo con letras que no sea ciudad / código postal."""
+    tramos = str(direccion or "").split(",")
+    for tramo in tramos:
+        m = re.match(r"^\s*(.*?\S)\s+(\d+)\b", tramo)
+        if m and re.search(r"[a-zA-Z]", m.group(1)):
+            return _palabras_calle(m.group(1))
+    for tramo in tramos:
+        t = norm(tramo)
+        if re.search(r"[a-z]{3}", t) and not re.search(r"\d|buenos aires|argentina|cdad|caba", t):
+            return _palabras_calle(tramo)
+    return []
+
+
+def esta_sobre_calle(cafe, calle):
+    """True si la calle pedida aparece, palabra por palabra, en la calle del café."""
+    q = _palabras_calle(calle)
+    c = calle_de(cafe.get("direccion"))
+    if not q or not c:
+        return False
+    return any(c[i:i + len(q)] == q for i in range(len(c) - len(q) + 1))
 
 
 _CACHE_INDICE = {}   # (keyword, tipo) -> {id_cafe: texto_que_matcheo}
@@ -446,6 +631,26 @@ def evaluar_cafe(cafe, filtros, ahora=None, prep=None):
     # abierto ahora: filtro duro
     if filtros.get("abierto_ahora"):
         if not _esta_abierto(cafe, ahora):
+            return None
+
+    # horario pedido (día / hora puntual): filtro duro. buscar() ya lo dejó resuelto en
+    # filtros["_horario"] = (dia, hora_min, modo).
+    h = filtros.get("_horario")
+    if h:
+        if not abierto_en(cafe, *h):
+            return None
+
+    # ubicación: filtros duros
+    cerca = filtros.get("cerca_de")
+    if cerca:
+        if cafe.get("lat") is None or cafe.get("lon") is None:
+            return None
+        d = distancia_m(cerca["lat"], cerca["lon"], cafe["lat"], cafe["lon"])
+        if d > cerca.get("radio_m", RADIO_CERCA_M):
+            return None
+        evidencia["distancia_m"] = round(d)
+    if filtros.get("calle"):
+        if not esta_sobre_calle(cafe, filtros["calle"]):
             return None
 
     # exclusiones: si CUALQUIER keyword de exclusión matchea tags o alertas -> afuera
@@ -635,14 +840,13 @@ def _rankear(candidatos, filtros, consulta_vaga):
             candidatos = con_piso
 
     # dedupe por marca + despriorizar cadenas en consultas vagas
-    finales, marcas = [], set()
+    finales, marcas = [], []
     for cafe, ev in candidatos:
         if consulta_vaga and cafe["booleanos"].get("Es una cadena"):
             continue
-        b = nombre_base(cafe["nombre"])
-        if b in marcas:
+        if misma_marca(cafe["nombre"], marcas):
             continue
-        marcas.add(b)
+        marcas.append(_tokens_marca(cafe["nombre"]))
         finales.append((cafe, ev))
         if len(finales) == MAX_RESULTADOS:
             break
@@ -650,10 +854,9 @@ def _rankear(candidatos, filtros, consulta_vaga):
     # si despriorizar cadenas dejó menos de 3, completar con cadenas
     if consulta_vaga and len(finales) < MAX_RESULTADOS:
         for cafe, ev in candidatos:
-            b = nombre_base(cafe["nombre"])
-            if b in marcas:
+            if misma_marca(cafe["nombre"], marcas):
                 continue
-            marcas.add(b)
+            marcas.append(_tokens_marca(cafe["nombre"]))
             finales.append((cafe, ev))
             if len(finales) == MAX_RESULTADOS:
                 break
@@ -666,6 +869,25 @@ def _rankear(candidatos, filtros, consulta_vaga):
 # específica, la que sobra es la genérica, no la larga.
 KEYWORDS_DEMASIADO_ANCHAS = {
     "cafe", "café", "lugar", "comida", "especialidad", "bebida", "local",
+}
+
+# Condiciones que solo repiten un booleano ya pedido. El booleano es el filtro duro y
+# confiable; la condición encima exige además el texto literal en los tags, y deja afuera
+# a casi todos ("cafe de especialidad en villa crespo": 55 de especialidad, 2 con la frase
+# en los tags). Solo se descarta si la condición es una repetición PURA: la intención y
+# TODOS sus keywords están en la lista. Si trae algo más ("single origin", "v60" en "el
+# mejor café posible"), aporta información y se queda.
+# Por ahora solo especialidad: es el único caso medido donde la condición recorta (en el
+# benchmark del 13/12/2026, 5 búsquedas reales con 2 resultados o menos). No van:
+# Pasteleria Artesanal (el prompt pide a propósito la condición extra porque el booleano
+# tiene datos incompletos), Brunch (el booleano viene de Google y está inflado -- el
+# Starbucks de Tribunales lo tiene --; la condición trae los lugares que de verdad son de
+# brunch) ni Permite mascotas (la condición no recortaba y ordena por evidencia en
+# reseñas, que es mejor que el dato pelado de Google).
+CONDICIONES_QUE_REPITEN_BOOLEANO = {
+    "Cafe de especialidad": {"cafe de especialidad", "especialidad", "specialty",
+                             "specialty coffee", "cafe especialidad",
+                             "cafeteria de especialidad"},
 }
 
 TOPE_DIRECTAS = 4
@@ -722,9 +944,17 @@ def limpiar_traduccion(traduccion, reporte=None):
     f = traduccion.get("filtros") or {}
     conds = f.get("condiciones") or []
     limpias = []
+    repetidas = set()
+    for b in f.get("booleanos") or []:
+        repetidas |= CONDICIONES_QUE_REPITEN_BOOLEANO.get(b, set())
 
     for c in conds:
         intencion = c.get("intencion", "?")
+        kws = (c.get("keywords_directas") or []) + (c.get("keywords_proxy") or []) \
+            + (c.get("keywords") or [])
+        if repetidas and norm(intencion) in repetidas and all(norm(k) in repetidas for k in kws):
+            anotar(f"[{intencion}] repite un booleano ya pedido -> descartada")
+            continue
         dr = c.get("keywords_directas") or []
         px = c.get("keywords_proxy") or []
 
@@ -788,6 +1018,7 @@ def buscar(traduccion, cafes, ahora=None):
                 "nivel_cobertura": None, "keywords_sin_match": [], "nota": nota}
 
     filtros = dict(traduccion.get("filtros", {}))
+    filtros["_horario"] = resolver_horario(filtros.get("horario"), ahora)
     condiciones = filtros.get("condiciones", [])
     consulta_vaga = not any([condiciones, filtros.get("barrios"), filtros.get("booleanos")])
 
@@ -834,8 +1065,11 @@ def buscar(traduccion, cafes, ahora=None):
              else _nivel_final(mejor["cobertura"], mejor.get("nivel_evidencia")))
     resultado_parcial = nivel != "completo"
 
+    # "horario": (dia, hora_min, modo) resuelto, o None -- para que la ficha muestre el
+    # horario del día pedido y no el de hoy
     return {"modo": modo, "resultados": resultados, "resultado_parcial": resultado_parcial,
-            "nivel_cobertura": nivel, "keywords_sin_match": [], "nota": nota}
+            "nivel_cobertura": nivel, "keywords_sin_match": [], "nota": nota,
+            "horario": filtros.get("_horario")}
 
 
 # ==================== FICHA (para debug / armar respuesta) ====================

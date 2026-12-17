@@ -51,6 +51,8 @@ MIN_LARGO_FUZZY = 4
 
 GENERICAS = {
     'cafe', 'cafes', 'caffe', 'caffee', 'cafeteria', 'cafeterias', 'coffee', 'coffees',
+    # variantes en otros idiomas: "OSS Kaffe" tiene que salir con "oss cafe"
+    'kaffe', 'kaffee', 'kafe', 'kafi', 'koffee', 'kofi', 'cofi', 'caffetteria',
     'specialty', 'especialidad', 'shop', 'store', 'bar', 'bakery', 'panaderia',
     'pasteleria', 'pasticceria', 'confiteria', 'tostador', 'tostadores', 'roasters',
     'roastery', 'brunch', 'gelato', 'co', 'company', 'cia', 'sucursal', 'casa',
@@ -116,7 +118,8 @@ def construir_indice(cafes, barrios=(), terminos_vocab=()):
         info[cid] = c
         por_completo.setdefault(norm(nom), set()).add(cid)
         nu = nucleo(nom, barrios_norm)
-        if nu and nu not in NUCLEOS_DEBILES:
+        # "M Kaffee" -> "m": un núcleo de 1 letra matchearía cualquier cosa
+        if nu and len(nu.replace(' ', '')) >= 2 and nu not in NUCLEOS_DEBILES:
             por_nucleo.setdefault(nu, set()).add(cid)
     return {
         'por_completo': por_completo,
