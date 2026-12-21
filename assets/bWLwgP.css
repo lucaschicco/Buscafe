@@ -1927,3 +1927,7 @@ body {
   border-radius: 8px;
   text-align: center;
 }
+
+/* Modo Oscuro del mapa: CARTO dark_all en gris semitransparente sobre fondo azul marino */
+.mapa-oscuro-azul .leaflet-tile-pane { filter: grayscale(1) brightness(1.5) contrast(0.95); opacity: .6; }
+.mapa-oscuro-azul .leaflet-container { background: #1f3a5c; }

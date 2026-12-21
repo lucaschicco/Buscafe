@@ -6739,7 +6739,7 @@ app.layout = html.Div([
     ),
 
     # Mapa
-    dl.Map(
+    html.Div([dl.Map(
         id='map',
         style={'width': '100%', 'height': '100vh'},
         center=[-34.598, -58.436],
@@ -6846,7 +6846,7 @@ app.layout = html.Div([
                 zoomToBoundsOnClick=True,
             )
         ]
-    ),
+    )], id="map-wrapper", className=""),
 
     # Mensaje de zoom
     html.Div([
@@ -7256,6 +7256,7 @@ def toggle_login_signup(n_signup, n_login):
 
 @app.callback(
     Output('base-layer', 'url'),
+    Output('map-wrapper', 'className'),
     Input('map-style-dropdown', 'value')
 )
 def update_map_style(map_style):
@@ -7265,8 +7266,9 @@ def update_map_style(map_style):
         'carto-darkmatter': 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key=' + CARTO_KEY
     }
 
-    # Default
-    return style_urls.get(map_style, style_urls['carto-positron'])
+    # Modo Oscuro: dark_all teñido de azul marino por CSS (.mapa-oscuro-azul en assets/bWLwgP.css)
+    clase = 'mapa-oscuro-azul' if map_style == 'carto-darkmatter' else ''
+    return style_urls.get(map_style, style_urls['carto-positron']), clase
 
     
 # Ejecuta la aplicación Dash
