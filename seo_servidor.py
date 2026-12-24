@@ -36,7 +36,10 @@ CACHE_PAGINAS = 'public, max-age=3600'
 CACHE_ERRORES = 'public, max-age=300'
 PREFIJOS_SEO = ('/cafes/', '/barrio/', '/cafe/')
 
+DIR_NOTAS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'notas')
+
 _BUNDLE = {'paginas': {}}
+_NOTAS = []
 
 # Bots que interesa auditar (ver sección 8 del brief). Google-Extended no tiene user agent propio:
 # es solo un token de robots.txt.
@@ -68,6 +71,22 @@ def robots_txt():
     return '\n\n'.join(bloques) + f'\n\nSitemap: {DOMINIO}/sitemap.xml\n'
 
 
+def cargar_notas():
+    """Notas (/notas): vienen en el repo, generadas con seo/generar_notas.py. No dependen del Blob."""
+    global _NOTAS
+    try:
+        conn = os.getenv('APPLICATIONINSIGHTS_CONNECTION_STRING', '')
+        with open(os.path.join(DIR_NOTAS, 'notas.json'), encoding='utf-8') as f:
+            notas = json.load(f)
+        for n in notas:
+            with open(os.path.join(DIR_NOTAS, n['archivo']), encoding='utf-8') as f:
+                n['html'] = f.read().replace('__AI_CONN__', conn)
+        _NOTAS = notas
+    except Exception as e:
+        print(f'Notas: no se pudieron cargar ({e})')
+    _BUNDLE.setdefault('paginas', {}).update({n['ruta']: n['html'] for n in _NOTAS})
+
+
 def cargar_bundle():
     """Lee el bundle (archivo local o Blob). Si falla, la app arranca igual sin páginas SEO."""
     global _BUNDLE
@@ -91,6 +110,8 @@ def cargar_bundle():
     except Exception as e:
         print(f'SEO: no se pudo cargar el bundle ({e}); las rutas SEO responden 404')
         return False
+    finally:
+        cargar_notas()
 
 
 def fichas():
@@ -103,10 +124,12 @@ def inyectar_en_index(index_string):
     links = _BUNDLE.get('footer') or []
     items = ''.join(f'<li><a href="{_html.escape(l["href"])}">{_html.escape(l["texto"])}</a></li>' for l in links)
     nav = (f'<nav class="seo-guias" aria-label="Guías de cafés"><ul>{items}'
+           f'<li><a href="/notas">Notas</a></li>'
            f'<li><a href="/como-funciona">Cómo funciona buscafes</a></li></ul></nav>')
     return (index_string
             .replace('__SEO_FOOTER__', nav)
-            .replace('__SEO_FICHAS__', json.dumps(sorted(fichas()))))
+            .replace('__SEO_FICHAS__', json.dumps(sorted(fichas())))
+            .replace('__NOTAS_CAFE__', json.dumps({n['cafe_id']: n['ruta'] for n in _NOTAS if n.get('cafe_id')})))
 
 
 def _bot(ua):
@@ -163,6 +186,8 @@ def registrar(server, verificar_admin, al_recargar=None):
     @server.route('/barrio/<slug>')
     @server.route('/cafe/<slug>')
     @server.route('/como-funciona')
+    @server.route('/notas', strict_slashes=False)
+    @server.route('/notas/<slug>')
     def seo_pagina(slug=None):
         return servir(request.path)
 
@@ -174,7 +199,8 @@ def registrar(server, verificar_admin, al_recargar=None):
     def seo_sitemap():
         if not _BUNDLE.get('sitemap'):
             return _respuesta('', status=404, mimetype='application/xml', cache=CACHE_ERRORES)
-        return _respuesta(_BUNDLE['sitemap'], mimetype='application/xml')
+        extra = ''.join(f"  <url><loc>{DOMINIO}{n['ruta']}</loc><lastmod>{n['fecha']}</lastmod></url>\n" for n in _NOTAS)
+        return _respuesta(_BUNDLE['sitemap'].replace('</urlset>', extra + '</urlset>'), mimetype='application/xml')
 
     @server.route('/llms.txt')
     def seo_llms():

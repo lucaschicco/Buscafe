@@ -7,19 +7,19 @@
   <meta name="description" content="{{ descripcion }}">
   <link rel="canonical" href="{{ dominio }}{{ ruta }}">
   <meta name="robots" content="{{ 'index, follow' if indexable else 'noindex, follow' }}">
-  <meta property="og:type" content="website">
+  <meta property="og:type" content="{% block og_tipo %}website{% endblock %}">
   <meta property="og:locale" content="es_AR">
   <meta property="og:site_name" content="Buscafes">
   <meta property="og:title" content="{{ titulo }}">
   <meta property="og:description" content="{{ descripcion }}">
   <meta property="og:url" content="{{ dominio }}{{ ruta }}">
-  <meta property="og:image" content="{{ dominio }}/assets/buscafes.png">
+  <meta property="og:image" content="{% block og_imagen %}{{ dominio }}/assets/buscafes.png{% endblock %}">
   <link rel="icon" type="image/png" href="/assets/icono_cafeterias.png" sizes="32x32">
   {%- for bloque in jsonld %}
   <script type="application/ld+json">{{ bloque | tojson }}</script>
   {%- endfor %}
   {% include "_appinsights.html" %}
-  <style>
+  <style>{% block estilos %}{% endblock %}
     @font-face { font-family: 'Montserrat'; src: url('/assets/Montserrat-Regular.woff2') format('woff2'); font-weight: 400; font-display: swap; }
     @font-face { font-family: 'Montserrat'; src: url('/assets/Montserrat-Bold.woff2') format('woff2'); font-weight: 700; font-display: swap; }
     :root { --verde: #104547; --beige: #dac69a; --texto: #222; --suave: #5f6b6b; --fondo: #fffff5; --borde: #e6e1d3; }
@@ -83,6 +83,7 @@
       <div><h3>Buscafes</h3><ul>
         <li><a href="/">Mapa de cafés</a></li>
         <li><a href="/cafes">Cafés en Buenos Aires</a></li>
+        <li><a href="/notas">Notas</a></li>
         <li><a href="/como-funciona">Cómo funciona</a></li>
         <li><a href="https://www.instagram.com/buscafes.ai">Instagram</a></li>
       </ul></div>

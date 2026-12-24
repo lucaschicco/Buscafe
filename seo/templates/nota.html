@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block og_tipo %}article{% endblock %}
+{% block og_imagen %}{{ dominio }}{{ imagen_og }}{% endblock %}
+{% block estilos %}
+    @import url('https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,700;1,400&display=swap');
+{% endblock %}
+{% block contenido %}
+<style>
+  main { max-width: 700px; }
+  article.nota .serie { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--suave); margin: 0 0 4px; }
+  article.nota h1 { font-size: 27px; line-height: 1.2; margin: 4px 0 14px; }
+  article.nota p { font-family: 'Lora', Georgia, serif; font-size: 18px; line-height: 1.7; margin: 0 0 16px; }
+  article.nota p.lead { font-family: 'Montserrat', Arial, sans-serif; font-size: 17px; color: var(--suave); }
+  article.nota p.serie, article.nota p.pie { font-family: 'Montserrat', Arial, sans-serif; }
+  article.nota p.serie { line-height: 1.5; }
+  article.nota p.pie { font-size: 14px; color: var(--suave); border-top: 1px solid var(--borde); padding-top: 14px; margin-top: 24px; }
+  figure.foto { margin: 4px 0 20px; }
+  figure.foto .fila { display: grid; gap: 8px; }
+  figure.foto .fila.dos { grid-template-columns: 1fr 1fr; }
+  figure.foto img, figure.foto video { width: 100%; height: auto; display: block; border-radius: 6px; background: #ddd; object-fit: cover; max-height: 640px; }
+  figure.foto .vertical { aspect-ratio: 1; }
+  figure.foto.portada .vertical { aspect-ratio: 4/5; }
+  figure.foto .dos img, figure.foto .dos video { aspect-ratio: 3/4; }
+  figure.foto figcaption { font-size: 13px; color: var(--suave); margin-top: 6px; }
+  @media (min-width: 700px) { article.nota h1 { font-size: 34px; } }
+</style>
+<article class="nota">
+  <p class="serie">{{ serie }}</p>
+  <h1>{{ h1 }}</h1>
+  {{ cuerpo_html | safe }}
+</article>
+<script>
+  // los videos (mudos) se bajan y arrancan recién cuando se ven
+  document.querySelectorAll('video').forEach(function (v) {
+    if (!('IntersectionObserver' in window)) { v.controls = true; return; }
+    new IntersectionObserver(function (es) { es[0].isIntersecting ? v.play().catch(function () { v.controls = true; }) : v.pause(); }, { threshold: .3 }).observe(v);
+  });
+</script>
+{% endblock %}

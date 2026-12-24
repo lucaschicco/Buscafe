@@ -3926,6 +3926,10 @@ app.index_string = r"""
     /* Links estáticos a las guías SEO: están en el HTML inicial para crawlers y lectores de pantalla,
        sin ocupar lugar en el mapa a pantalla completa. */
     .seo-guias { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    /* Café con nota publicada: halo dorado leve en el marker y una línea en el popup */
+    .marker-nota { filter: drop-shadow(0 0 1px #c9962b) drop-shadow(0 0 3px #f0b93a) drop-shadow(0 0 5px rgba(240,185,58,.75)); }
+    .popup-nota { display: block; text-align: center; margin: 4px 0 8px; font-size: 12px; font-weight: 700; color: #104547 !important; text-decoration: none; }
+    .popup-nota:hover { text-decoration: underline; }
     .popup-ficha { display: block; text-align: center; margin-top: 8px; padding-top: 6px; border-top: 1px solid #eee; font-size: 12px; font-weight: 700; color: #104547; text-decoration: none; }
   </style>
   {%css%}
@@ -4528,6 +4532,7 @@ app.index_string = r"""
   <script>
     window.buscafesLookup = window.buscafesLookup || {};
     window.buscafesFichas = new Set(__SEO_FICHAS__);  // slugs con ficha SEO publicada
+    window.buscafesNotas = __NOTAS_CAFE__;  // id de café -> ruta de su nota (/notas/...)
 
     // ── Capturar la instancia del mapa de Leaflet al crearse ──
     (function captureMap() {
@@ -6765,8 +6770,12 @@ app.layout = html.Div([
                             // Alto del header/buscador que tapa el mapa arriba: ajustar si el popup queda debajo
                             const POPUP_PAD_TOP = 90;
 
+                            const nota = (window.buscafesNotas || {})[props.id];
+
                             let marker = L.marker(latlng, {
+                                zIndexOffset: nota ? 1000 : 0,   // que el halo no quede tapado por los vecinos
                                 icon: L.icon({
+                                    className: nota ? 'marker-nota' : '',
                                     iconUrl: props.iconUrl,
                                     iconSize: [18, 27],
                                     iconAnchor: [12, 23],
@@ -6807,6 +6816,7 @@ app.layout = html.Div([
                                     <p class='popup-meta'>⭐ ${props.Rating}${reviewsTxt}</p>
                                     ${estado ? `<p class='popup-estado ${estado.clase}'>${estado.texto}</p>` : ''}
                                     ${destHtml}
+                                    ${nota ? `<a class='popup-nota' href='${nota}' onclick='window.bcTrack && window.bcTrack("popup_nota", {cafe_id: "${id}"})'>📖 Leé su historia →</a>` : ''}
                                     <div class='popup-actions'>
                                         <button id='btn-fav-${id}' class='popup-action-btn ${esFav ? "active" : ""}'
                                             onclick='window.toggleFavorito("${id}")'>

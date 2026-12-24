@@ -1,0 +1,16 @@
+[
+ {
+  "ruta": "/notas",
+  "archivo": "index.html",
+  "fecha": "2026-12-24"
+ },
+ {
+  "ruta": "/notas/la-esquinita-saavedra",
+  "archivo": "la-esquinita-saavedra.html",
+  "titulo": "La Esquinita, o cómo conectar a Doña Rosa con el café de especialidad",
+  "serie": "Esencia barrial · Saavedra",
+  "cafe_id": "ChIJIyGCVAC3vJURbNj1NRWiClg",
+  "fecha": "2026-12-24",
+  "imagen": "/assets/notas/la-esquinita-saavedra/200554.webp"
+ }
+]
