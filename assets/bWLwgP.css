@@ -78,9 +78,6 @@ body {
   height: 18px;
   filter: brightness(0) invert(1);
 }
-.app-header-contact a.cafecito-link img {
-  filter: none;
-}
 
 .bottom-navbar {
   position: fixed;

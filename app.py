@@ -331,6 +331,7 @@ from buscador_motor import RADIO_CERCA_M
 from buscador_nombres import construir_indice, buscar_por_nombre, parece_nombre, terminos_desde_vocab
 from destacados import destacados as destacados_popup, frecuencias_productos
 import eventos as eventos_mod
+import novedades
 
 BUSCADOR_DIAS = ['Domingo', 'Lunes', 'Martes', 'Miercoles', 'Jueves', 'Viernes', 'Sabado']
 
@@ -1556,9 +1557,6 @@ def perfil():
                 height: 18px;
                 filter: brightness(0) invert(1);
             }  
-            .app-header-contact a.cafecito-link img {
-                filter: none;
-            }
             /* Header */
             .app-header {
                 background: #104547;
@@ -2035,17 +2033,13 @@ def perfil():
         <div class="app-header">
             <img src="/assets/buscafes_header2.png" alt="Buscafes" class="app-header-logo">
             <div class="app-header-contact">
-                <a href="mailto:buscafes.ai@gmail.com">
-                    <img src="https://jsonbuscafe.blob.core.windows.net/contbuscafe/envelope-solid.svg" alt="Email">
-                </a>
                 <a href="https://www.instagram.com/buscafes.ai" target="_blank">
                     <img src="https://jsonbuscafe.blob.core.windows.net/contbuscafe/instagram-brands-solid.svg" alt="Instagram">
                 </a>
-                <a href="https://cafecito.app/buscafecito" target="_blank" class="cafecito-link">
-                    <img src="https://jsonbuscafe.blob.core.windows.net/contbuscafe/cafecito_logo.svg" alt="Cafecito">
-                </a>
+                __NOVEDADES_BTN__
             </div>
         </div>
+        __NOVEDADES_PANEL__
 
         <!-- Stats -->
         <!-- Nombre de usuario -->
@@ -2848,7 +2842,7 @@ def perfil():
     </body>
     </html>
     '''
-    return (html
+    return (novedades.insertar(html)
     .replace("__GEO_LOOKUP__", json.dumps(geo_lookup, ensure_ascii=False))
     .replace("__FIREBASE_CONFIG_PERFIL__", json.dumps(firebase_config_perfil))
     .replace("__PWA_HEAD__", PWA_HEAD)
@@ -3008,9 +3002,6 @@ def comunidad():
                 width: 18px;
                 height: 18px;
                 filter: brightness(0) invert(1);
-            }
-            .app-header-contact a.cafecito-link img {
-                filter: none;
             }
                         
             /* ── TÍTULO PÁGINA ── */
@@ -3470,17 +3461,13 @@ def comunidad():
         <div class="app-header">
             <img src="/assets/buscafes_header2.png" alt="Buscafes" class="app-header-logo">
             <div class="app-header-contact">
-                <a href="mailto:buscafes.ai@gmail.com">
-                    <img src="https://jsonbuscafe.blob.core.windows.net/contbuscafe/envelope-solid.svg" alt="Email">
-                </a>
                 <a href="https://www.instagram.com/buscafes.ai" target="_blank">
                     <img src="https://jsonbuscafe.blob.core.windows.net/contbuscafe/instagram-brands-solid.svg" alt="Instagram">
                 </a>
-                <a href="https://cafecito.app/buscafecito" target="_blank" class="cafecito-link">
-                    <img src="https://jsonbuscafe.blob.core.windows.net/contbuscafe/cafecito_logo.svg" alt="Cafecito">
-                </a>
+                __NOVEDADES_BTN__
             </div>
         </div>
+        __NOVEDADES_PANEL__
     
         <!-- Título -->
         <div class="page-title">
@@ -3839,7 +3826,7 @@ def comunidad():
     </html>
     '''
     ev_preview, ev_cuerpo = eventos_mod.bloques_html(eventos_mod.leer_eventos(get_admin_db), geo_lookup)
-    return (html
+    return (novedades.insertar(html)
     .replace("__FIREBASE_CONFIG_COMUNIDAD__", json.dumps(firebase_config_comunidad))
     .replace("__PWA_HEAD__", PWA_HEAD)
     .replace("__EVENTOS_PREVIEW__", ev_preview)
@@ -4331,17 +4318,13 @@ app.index_string = r"""
   <div class="app-header">
     <img src="/assets/buscafes_header2.png" alt="Buscafes" class="app-header-logo">
     <div class="app-header-contact">
-      <a href="mailto:buscafes.ai@gmail.com" title="Email">
-        <img src="https://jsonbuscafe.blob.core.windows.net/contbuscafe/envelope-solid.svg " alt="Email">
-      </a>
       <a href="https://www.instagram.com/buscafes.ai " target="_blank" title="Instagram">
         <img src="https://jsonbuscafe.blob.core.windows.net/contbuscafe/instagram-brands-solid.svg " alt="Instagram">
       </a>
-      <a href="https://cafecito.app/buscafecito" target="_blank" title="Invitame un café" class="cafecito-link">
-        <img src="https://jsonbuscafe.blob.core.windows.net/contbuscafe/cafecito_logo.svg " alt="Cafecito">
-      </a>
+      __NOVEDADES_BTN__
     </div>
   </div>
+  __NOVEDADES_PANEL__
 
   <!-- App content -->
   <div class="app-content">
@@ -6338,6 +6321,7 @@ app.index_string = r"""
 app.index_string = app.index_string.replace("__AI_CONN__", CLIENT_CONN)
 app.index_string = app.index_string.replace("__FIREBASE_CONFIG__", FIREBASE_CONFIG_JSON)
 app.index_string = app.index_string.replace("__PWA_HEAD__", PWA_HEAD)
+app.index_string = novedades.insertar(app.index_string)
 
 # Footer de guías y fichas del popup: dependen del bundle SEO, así que se re-inyectan al recargarlo
 _INDEX_SIN_SEO = app.index_string

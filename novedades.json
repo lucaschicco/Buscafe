@@ -1,0 +1,42 @@
+[
+ {
+  "id": "nota-la-esquinita",
+  "fecha": "2026-12-24",
+  "tipo": "Nota",
+  "titulo": "La Esquinita, o cómo conectar a Doña Rosa con el café de especialidad",
+  "texto": "La primera nota de Esencia barrial, desde Saavedra.",
+  "link": "/notas/la-esquinita-saavedra",
+  "link_texto": "Leer la nota",
+  "imagen": "/assets/novedades/la-esquinita.webp"
+ },
+ {
+  "id": "modo-oscuro-azul",
+  "fecha": "2026-12-20",
+  "tipo": "Mapa",
+  "titulo": "Nuevo modo oscuro",
+  "texto": "Se activa desde Filtros, en el estilo del mapa."
+ },
+ {
+  "id": "buscador-horario-ubicacion",
+  "fecha": "2026-12-17",
+  "tipo": "Buscador",
+  "titulo": "Buscá por horario y por esquina",
+  "texto": "Probá con “abierto el jueves después de las 20” o “cerca de Corrientes y Callao”."
+ },
+ {
+  "id": "eventos-comunidad",
+  "fecha": "2026-12-09",
+  "tipo": "Comunidad",
+  "titulo": "Eventos en cafeterías",
+  "texto": "Aniversarios, ferias y música en vivo, con la fecha y el lugar.",
+  "link": "/comunidad",
+  "link_texto": "Ver Comunidad"
+ },
+ {
+  "id": "altas-diciembre-2026",
+  "fecha": "2026-12-04",
+  "tipo": "Mapa",
+  "titulo": "358 cafeterías nuevas en el mapa",
+  "texto": "También sacamos las que cerraron."
+ }
+]
