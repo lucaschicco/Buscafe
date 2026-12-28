@@ -44,6 +44,17 @@ def main():
                 web.evaluate(
                     "h => { document.querySelector('#sec-eventos .seccion-preview').innerHTML = h; }",
                     ev.tarjeta(e, geo, ini - timedelta(days=dias)))
+                # Si la fecha se pasa por poco, se achica para que "hs" no quede solo en otra línea.
+                web.evaluate("""() => {
+                    const c = document.querySelector('#sec-eventos .evento-cuando');
+                    const base = parseFloat(getComputedStyle(c).fontSize);
+                    c.style.whiteSpace = 'nowrap';
+                    for (let t = base; t >= base * 0.88; t -= 0.25) {
+                        c.style.fontSize = t + 'px';
+                        if (c.scrollWidth <= c.clientWidth) return;
+                    }
+                    c.style.whiteSpace = c.style.fontSize = '';
+                }""")
                 web.wait_for_timeout(300)
                 card = AQUI / "_card.png"
                 pagina = AQUI / "_story.html"
