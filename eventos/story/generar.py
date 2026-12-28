@@ -3,6 +3,7 @@
   python eventos/story/generar.py <carpeta_salida> eventos/publicar/x.json [...]
 
 Por cada evento publicado genera <id>_manana.png (para subir el día anterior) y <id>_hoy.png.
+Si faltan 2 días o más, también <id>_proximos.png ("Próximos eventos"), para subir antes.
 La tarjeta sale de eventos.tarjeta() con los estilos de buscafes.com.ar/comunidad, así que no
 depende de que el evento ya se vea en el sitio.
 """
@@ -17,7 +18,9 @@ AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI.parents[1]))
 import eventos as ev  # noqa: E402
 
-VERSIONES = (("manana", "de mañana", 1), ("hoy", "del día", 0))
+# clave, renglón blanco, renglón beige, días antes del evento con que se arma la tarjeta
+PROXIMOS = ("proximos", "Próximos", "eventos", 30)  # 30: sin "Hoy" ni "Mañana", sirve cualquier día previo
+VERSIONES = (("manana", "El evento", "de mañana", 1), ("hoy", "El evento", "del día", 0))
 
 
 def main():
@@ -34,13 +37,18 @@ def main():
         web = b.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=3)
         web.goto("https://buscafes.com.ar/comunidad")
         web.wait_for_timeout(3000)
+        # La barra de abajo del sitio es fija y tapaba los botones de la tarjeta.
+        web.evaluate("""() => document.querySelectorAll('body *').forEach(n => {
+            if (getComputedStyle(n).position === 'fixed') n.style.setProperty('display', 'none', 'important');
+        })""")
         for e in lista:
             if not e.get("publicado", True):
                 continue
             ini = ev._fecha(e["fecha_inicio"])
             e = {**e, "_ini": ini, "_fin": ev._fecha(e.get("fecha_fin")) or ini}
             geo = {str(e.get("cafe_id") or ""): {"barrio": e.get("barrio", "")}} if e.get("cafe_id") else {}
-            for clave, titulo, dias in VERSIONES:
+            versiones = ((PROXIMOS,) if (ini - ev.hoy_ar()).days >= 2 else ()) + VERSIONES
+            for clave, titulo1, titulo2, dias in versiones:
                 web.evaluate(
                     "h => { document.querySelector('#sec-eventos .seccion-preview').innerHTML = h; }",
                     ev.tarjeta(e, geo, ini - timedelta(days=dias)))
@@ -59,8 +67,8 @@ def main():
                 card = AQUI / "_card.png"
                 pagina = AQUI / "_story.html"
                 web.locator("#sec-eventos").screenshot(path=card)
-                pagina.write_text(plantilla.replace("__TITULO__", titulo).replace("__CARD__", card.name),
-                                  encoding="utf-8")
+                pagina.write_text(plantilla.replace("__TITULO1__", titulo1).replace("__TITULO2__", titulo2)
+                                  .replace("__CARD__", card.name), encoding="utf-8")
                 q = b.new_page(viewport={"width": 1080, "height": 1920})
                 q.goto(pagina.as_uri())
                 q.evaluate("document.fonts.ready.then(() => true)")

@@ -11,7 +11,7 @@ Un push a `main` publica. Antes de mergear o pushear a `main`, mostrale a Lucas 
    - `cafe_id`, `barrio` y nombre salen de https://jsonbuscafe.blob.core.windows.net/contbuscafe/geojson_data_latest.json (properties `id`, `Nombre`, `Barrio`; viene en gzip). Si no lo podés bajar, dejá `cafe_id` vacío: el evento se publica igual, sin el botón "Ver en el mapa".
    - Si un café tiene varios locales, elegí el de la dirección del posteo. No inventes datos que falten: preguntale a Lucas.
 2. Al llegar a `main`, la acción "Publicar eventos" lo escribe en Firestore. Se ve en /comunidad en hasta 10 minutos, sin deploy.
-3. La misma acción deja las stories de Instagram en la rama `stories`: `<id>_manana.png` y `<id>_hoy.png`. Traelas y mandáselas a Lucas.
+3. La misma acción deja las stories de Instagram en la rama `stories`: `<id>_manana.png` y `<id>_hoy.png`, más `<id>_proximos.png` si faltan 2 días o más. Traelas y mandáselas a Lucas.
 4. Para corregir un evento, editá su archivo. Para bajarlo, poné `"publicado": false` (borrar el archivo no lo baja).
 
 ## Sumar una novedad a la campanita
