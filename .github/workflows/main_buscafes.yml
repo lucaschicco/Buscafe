@@ -8,6 +8,9 @@ on:
   push:
     branches:
       - main
+    # Los eventos van a Firestore (publicar_eventos.yml): no hace falta reiniciar la web.
+    paths-ignore:
+      - 'eventos/**'
   workflow_dispatch:
 
 jobs:

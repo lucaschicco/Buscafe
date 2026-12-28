@@ -1,0 +1,67 @@
+# Publica en Firestore los eventos de eventos/publicar/*.json cuando llegan a main, y arma sus stories.
+# Necesita el secreto FIREBASE_SERVICE_ACCOUNT (el JSON completo de la cuenta de servicio).
+name: Publicar eventos
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'eventos/publicar/*.json'
+
+permissions:
+  contents: write  # para dejar las stories en la rama `stories`
+
+concurrency:
+  group: publicar-eventos
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    env:
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      - name: Eventos nuevos o modificados
+        env:
+          ANTES: ${{ github.event.before }}
+        run: |
+          git diff --name-only --diff-filter=AM "$ANTES" "$GITHUB_SHA" -- 'eventos/publicar/*.json' > "$RUNNER_TEMP/archivos.txt"
+          cat "$RUNNER_TEMP/archivos.txt"
+
+      - name: Escribir en Firestore
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          pip install -q firebase-admin
+          while IFS= read -r f; do python eventos_cargar.py "$f" --escribir < /dev/null || exit 1; done < "$RUNNER_TEMP/archivos.txt"
+
+      - name: Armar las stories
+        run: |
+          pip install -q playwright
+          playwright install --with-deps chromium
+          mapfile -t archivos < "$RUNNER_TEMP/archivos.txt"
+          if [ ${#archivos[@]} -gt 0 ]; then python eventos/story/generar.py "$RUNNER_TEMP/stories" "${archivos[@]}"; fi
+
+      - name: Guardarlas en la rama stories
+        run: |
+          compgen -G "$RUNNER_TEMP/stories/*.png" > /dev/null || exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code origin stories > /dev/null; then
+            git fetch origin stories
+            git worktree add -B stories "$RUNNER_TEMP/rama" origin/stories
+          else
+            git worktree add --orphan -b stories "$RUNNER_TEMP/rama"
+          fi
+          cp "$RUNNER_TEMP"/stories/*.png "$RUNNER_TEMP/rama/"
+          cd "$RUNNER_TEMP/rama"
+          git add -- *.png
+          git diff --cached --quiet || { git commit -m "Stories de eventos"; git push origin stories; }

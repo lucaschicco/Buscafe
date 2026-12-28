@@ -11,6 +11,7 @@ La web los muestra en /comunidad en hasta 10 minutos, sin deploy.
 """
 import argparse
 import json
+import os
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -25,7 +26,10 @@ OBLIGATORIOS = ["id", "cafe_nombre", "titulo", "fecha_inicio"]
 
 def db():
     if not firebase_admin._apps:
-        firebase_admin.initialize_app(credentials.Certificate(str(CRED)))
+        # En GitHub Actions la credencial llega como secreto; en la PC se usa el archivo.
+        secreto = os.environ.get("FIREBASE_SERVICE_ACCOUNT")
+        cred = json.loads(secreto) if secreto else str(CRED)
+        firebase_admin.initialize_app(credentials.Certificate(cred))
     return firestore.client()
 
 
